@@ -12,6 +12,11 @@ export type CloudProject = {
   etag?: string | null;
 };
 
+export type ProjectsWithQuota = {
+  projects: CloudProject[];
+  projectLimit: number | null;
+};
+
 export type SyncResult = {
   status: "pushed" | "pulled" | "conflict" | "in-sync";
   csv?: string;
@@ -75,6 +80,10 @@ export function listProjects(userId?: string): Promise<CloudProject[]> {
   );
   projectListRequests.set(userId, request);
   return request;
+}
+
+export function listProjectsWithQuota(): Promise<ProjectsWithQuota> {
+  return api<ProjectsWithQuota>("/api/projects?includeQuota=1");
 }
 export const getProject = (id: string) => api<CloudProject>(`/api/projects/${id}`);
 

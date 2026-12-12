@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { currentUser } from "@/lib/session";
-import { canUseTheme } from "@/lib/plans";
+import { canUseTheme, PROJECT_LIMIT } from "@/lib/plans";
 import { ProjectInput, toApi } from "@/lib/projects";
 import { cssKey, csvKey, photoKey, putCss, putCsv, putPhoto } from "@/lib/s3";
 
@@ -25,7 +25,15 @@ export async function GET(req: Request) {
     console.error("GET /api/projects failed", error);
     return Response.json({ error: "Failed" }, { status: 500 });
   }
-  return Response.json(data.map(toApi));
+  const projects = data.map(toApi);
+  if (new URL(req.url).searchParams.get("includeQuota") === "1") {
+    const limit = PROJECT_LIMIT[user.plan];
+    return Response.json({
+      projects,
+      projectLimit: Number.isFinite(limit) ? limit : null,
+    });
+  }
+  return Response.json(projects);
 }
 
 export async function POST(req: Request) {

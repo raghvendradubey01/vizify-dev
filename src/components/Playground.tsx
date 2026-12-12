@@ -87,6 +87,7 @@ import {
   type Work,
 } from "@/lib/storage";
 import {
+  ApiError,
   isRetryableSaveFailure,
   ProjectConflictError,
   getProject,
@@ -1161,10 +1162,14 @@ export default function Playground({
   // Pull S3 changes when the tab regains focus and every 30 s (skipped while there are unsaved edits).
   useEffect(() => {
     if (!userId || !cloudReady || projectId) return;
+    let syncUnauthorized = false;
+    let syncInFlight = false;
     const pull = async () => {
+      if (syncUnauthorized || syncInFlight || userIdRef.current !== userId) return;
       const id = projectIds.current[view];
       if (!id || dirty.current[view]) return;
       const revision = revisions.current[view] ?? 0;
+      syncInFlight = true;
       try {
         const res = await syncProject(id, undefined, etags.current[view] ?? null);
         if (dirty.current[view] || (revisions.current[view] ?? 0) !== revision) return;
@@ -1176,8 +1181,12 @@ export default function Playground({
           if (res.etag) etags.current[view] = res.etag;
           if (res.updatedAt) updatedAts.current[view] = res.updatedAt;
         }
-      } catch {
-        // offline or S3 hiccup: try again next time
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          syncUnauthorized = true;
+        }
+      } finally {
+        syncInFlight = false;
       }
     };
     window.addEventListener("focus", pull);
@@ -1186,7 +1195,7 @@ export default function Playground({
       window.removeEventListener("focus", pull);
       clearInterval(timer);
     };
-  }, [userId, cloudReady, view, projectId, applyRemoteProject]);
+  }, [user, userId, cloudReady, view, projectId, applyRemoteProject]);
 
   function handleSignOut() {
     clearLocal();

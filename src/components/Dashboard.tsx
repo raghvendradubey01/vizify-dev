@@ -10,10 +10,11 @@ import Button from "@/components/Button";
 import Logo from "@/components/Logo";
 import { useUser } from "@/app/hooks/useUser";
 import {
+  ApiError,
   deleteProject,
   duplicateProject,
   getProject,
-  listProjects,
+  listProjectsWithQuota,
   renameProject,
   saveProject,
   type CloudProject,
@@ -199,8 +200,8 @@ export default function Dashboard({
     if (userLoading || !user) return;
     let active = true;
 
-    listProjects(user.id)
-      .then((result) => {
+    listProjectsWithQuota()
+      .then(({ projects: result, projectLimit }) => {
         if (active) {
           setProjects(result);
           setLoadError("");
@@ -237,8 +238,24 @@ export default function Dashboard({
             void (async () => {
               const created: CloudProject[] = [];
               let migrationFailed = false;
+              let quotaReached = projectLimit !== null && result.length >= projectLimit;
+              let remainingSlots =
+                projectLimit === null ? Infinity : Math.max(0, projectLimit - result.length);
+              const showQuotaNotice = () => {
+                migrationFailed = true;
+                quotaReached = true;
+                if (active) {
+                  setMigrationNotice(
+                    `Your workspace has reached its ${projectLimit}-project limit. Delete a project to migrate the remaining guest drafts.`,
+                  );
+                }
+              };
               for (const guestProject of localGuestProjects) {
                 if (guestProject.cloudId) continue;
+                if (quotaReached || remainingSlots <= 0) {
+                  showQuotaNotice();
+                  break;
+                }
                 try {
                   const project = await saveProject(
                     undefined,
@@ -252,6 +269,7 @@ export default function Dashboard({
                     guestProject.name,
                   );
                   created.push(project);
+                  remainingSlots -= 1;
                   if (!saveGuestProject({ ...guestProject, cloudId: project.id })) {
                     migrationFailed = true;
                     setMigrationNotice(
@@ -260,19 +278,30 @@ export default function Dashboard({
                   }
                 } catch (error) {
                   migrationFailed = true;
-                  if (active) {
+                  if (
+                    error instanceof ApiError &&
+                    error.status === 403 &&
+                    error.message === "Project limit reached"
+                  ) {
+                    showQuotaNotice();
+                  } else if (active) {
                     setMigrationNotice(
                       error instanceof Error
                         ? `Could not migrate your guest project: ${error.message}`
                         : "Could not migrate your guest project.",
                     );
                   }
+                  if (quotaReached) break;
                 }
               }
               for (const view of draftViews) {
                 if (existingViews.has(view)) continue;
                 const draft = saved.work[view];
                 if (!draft?.csv && !draft?.css) continue;
+                if (quotaReached || remainingSlots <= 0) {
+                  showQuotaNotice();
+                  break;
+                }
                 try {
                   const project = await saveProject(
                     undefined,
@@ -284,16 +313,24 @@ export default function Dashboard({
                     view === "resume" ? saved.photo : undefined,
                   );
                   created.push(project);
+                  remainingSlots -= 1;
                   existingViews.add(view);
                 } catch (error) {
                   migrationFailed = true;
-                  if (active) {
+                  if (
+                    error instanceof ApiError &&
+                    error.status === 403 &&
+                    error.message === "Project limit reached"
+                  ) {
+                    showQuotaNotice();
+                  } else if (active) {
                     setMigrationNotice(
                       error instanceof Error
                         ? `Could not migrate your guest draft: ${error.message}`
                         : "Could not migrate your guest draft.",
                     );
                   }
+                  if (quotaReached) break;
                 }
               }
               if (active) {

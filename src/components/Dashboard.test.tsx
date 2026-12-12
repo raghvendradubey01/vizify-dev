@@ -3,7 +3,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { User } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { listProjects } from "@/lib/cloud";
+import { listProjectsWithQuota } from "@/lib/cloud";
 import Dashboard from "./Dashboard";
 
 vi.mock("next/navigation", () => ({
@@ -30,13 +30,15 @@ vi.mock("@/lib/cloud", () => ({
   deleteProject: vi.fn(),
   duplicateProject: vi.fn(),
   getProject: vi.fn(),
-  listProjects: vi.fn().mockResolvedValue([]),
+  listProjectsWithQuota: vi.fn().mockResolvedValue({ projects: [], projectLimit: 10 }),
   renameProject: vi.fn(),
   saveProject: vi.fn(),
 }));
 
 beforeEach(() => {
-  vi.mocked(listProjects).mockReset().mockResolvedValue([]);
+  vi.mocked(listProjectsWithQuota)
+    .mockReset()
+    .mockResolvedValue({ projects: [], projectLimit: 10 });
 });
 
 describe("Dashboard", () => {
@@ -54,7 +56,7 @@ describe("Dashboard", () => {
   });
 
   it("shows prefetched resumes immediately while refreshing the project list", () => {
-    vi.mocked(listProjects).mockReturnValue(new Promise(() => {}));
+    vi.mocked(listProjectsWithQuota).mockReturnValue(new Promise(() => {}));
     const user = { id: "new-user", email: "new@example.com", user_metadata: {} } as User;
     const project = {
       id: "project-1",
@@ -76,7 +78,7 @@ describe("Dashboard", () => {
     expect(screen.getByText("1 saved in your workspace")).toBeVisible();
     expect(screen.getByRole("button", { name: "Frontend Resume" })).toBeVisible();
     expect(screen.queryByLabelText("Loading resumes")).not.toBeInTheDocument();
-    expect(listProjects).toHaveBeenCalledWith(user.id);
+    expect(listProjectsWithQuota).toHaveBeenCalled();
   });
 
   it("opens the new-project dialog when requested by the editor header", async () => {
