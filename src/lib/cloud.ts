@@ -75,6 +75,7 @@ export function saveProject(
   expectedUpdatedAt?: string,
   photo?: string,
   overwrite = false,
+  name?: string,
 ) {
   return id
     ? api<CloudProject>(`/api/projects/${id}/save`, {
@@ -83,7 +84,7 @@ export function saveProject(
       })
     : api<CloudProject>("/api/projects", {
         method: "POST",
-        body: JSON.stringify({ view, csv: csv ?? "", css, themeId }),
+        body: JSON.stringify({ name, view, csv: csv ?? "", css, themeId, photo }),
       });
 }
 
@@ -99,7 +100,10 @@ export const renameProject = (id: string, name: string, expectedUpdatedAt?: stri
     method: "PATCH",
     body: JSON.stringify({ name, expectedUpdatedAt }),
   });
-export const duplicateProject = (id: string) =>
-  api<CloudProject>(`/api/projects/${id}/duplicate`, { method: "POST" });
+export const duplicateProject = (id: string, name?: string) =>
+  api<CloudProject>(`/api/projects/${id}/duplicate`, {
+    method: "POST",
+    ...(name === undefined ? {} : { body: JSON.stringify({ name }) }),
+  });
 
 export const deleteProject = (id: string) => api<void>(`/api/projects/${id}`, { method: "DELETE" });

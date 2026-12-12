@@ -14,6 +14,19 @@ export type Restored = Partial<
   Record<View, { csv: string | null; css: string | null; themeId: string | null }>
 >;
 
+export type GuestProject = {
+  id: string;
+  name: string;
+  csv: string;
+  css: string;
+  themeId: string | null;
+  photo: string;
+  updatedAt: string;
+  cloudId?: string;
+};
+
+export const GUEST_PROJECT_LIMIT = 3;
+
 const KEYS: Record<View, { csv: string; css: string; themeId: string }> = {
   table: { csv: "vizify:csv", css: "vizify:css", themeId: "vizify:theme" },
   resume: { csv: "vizify:resume:csv", css: "vizify:resume:css", themeId: "vizify:resume:theme" },
@@ -30,8 +43,130 @@ const KEYS: Record<View, { csv: string; css: string; themeId: string }> = {
 const VIEW_KEY = "vizify:view";
 const SIDEBAR_KEY = "vizify:sidebar";
 const PHOTO_KEY = "vizify:resume:photo";
+const GUEST_MODE_SESSION_KEY = "vizify:guest-mode";
+const GUEST_PROJECTS_KEY = "vizify:guest-projects";
+const ACTIVE_GUEST_PROJECT_KEY = "vizify:active-guest-project";
 const RESUME_MODE_PREFIX = "vizify:resume:mode:";
 const RESUME_STYLE_PREFIX = "vizify:resume:style:";
+
+export function listGuestProjects(): GuestProject[] {
+  try {
+    const saved = localStorage.getItem(GUEST_PROJECTS_KEY);
+    if (!saved) return [];
+    const parsed: unknown = JSON.parse(saved);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (project): project is GuestProject =>
+        typeof project === "object" &&
+        project !== null &&
+        "id" in project &&
+        typeof project.id === "string" &&
+        "name" in project &&
+        typeof project.name === "string" &&
+        "csv" in project &&
+        typeof project.csv === "string" &&
+        "css" in project &&
+        typeof project.css === "string" &&
+        "themeId" in project &&
+        (typeof project.themeId === "string" || project.themeId === null) &&
+        "photo" in project &&
+        typeof project.photo === "string" &&
+        "updatedAt" in project &&
+        typeof project.updatedAt === "string" &&
+        (!("cloudId" in project) ||
+          project.cloudId === undefined ||
+          typeof project.cloudId === "string"),
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function getGuestProject(id: string): GuestProject | null {
+  return listGuestProjects().find((project) => project.id === id) ?? null;
+}
+
+export function getActiveGuestProjectId(): string | null {
+  try {
+    return localStorage.getItem(ACTIVE_GUEST_PROJECT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setActiveGuestProjectId(id: string): boolean {
+  try {
+    localStorage.setItem(ACTIVE_GUEST_PROJECT_KEY, id);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function saveGuestProject(project: GuestProject): boolean {
+  try {
+    const projects = listGuestProjects();
+    const index = projects.findIndex((item) => item.id === project.id);
+    if (index === -1) {
+      if (projects.length >= GUEST_PROJECT_LIMIT) return false;
+      projects.push(project);
+    } else {
+      projects[index] = project;
+    }
+    localStorage.setItem(GUEST_PROJECTS_KEY, JSON.stringify(projects));
+    return setActiveGuestProjectId(project.id);
+  } catch {
+    return false;
+  }
+}
+
+export function createGuestProject(
+  project: Omit<GuestProject, "id" | "updatedAt">,
+): GuestProject | null {
+  if (listGuestProjects().length >= GUEST_PROJECT_LIMIT) return null;
+  const id =
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `guest-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const created = { ...project, id, updatedAt: new Date().toISOString() };
+  return saveGuestProject(created) ? created : null;
+}
+
+export function clearGuestProjects(): boolean {
+  try {
+    localStorage.removeItem(GUEST_PROJECTS_KEY);
+    localStorage.removeItem(ACTIVE_GUEST_PROJECT_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function persistGuestModeSession(): boolean {
+  try {
+    sessionStorage.setItem(GUEST_MODE_SESSION_KEY, "1");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function restoreGuestModeSession(): boolean {
+  try {
+    return sessionStorage.getItem(GUEST_MODE_SESSION_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function clearGuestModeSession(): boolean {
+  try {
+    sessionStorage.removeItem(GUEST_MODE_SESSION_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function persistResumeMode(scope: string, mode: ResumeEditorMode): boolean {
   try {

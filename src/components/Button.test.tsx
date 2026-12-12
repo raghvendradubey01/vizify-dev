@@ -5,6 +5,15 @@ import { describe, expect, it, vi } from "vitest";
 import Button from "@/components/Button";
 
 describe("Button", () => {
+  it("uses the Uber-inspired black primary button style", () => {
+    render(<Button variant="primary">Continue</Button>);
+    expect(screen.getByRole("button", { name: "Continue" })).toHaveClass(
+      "bg-uber-black",
+      "text-uber-white",
+      "hover:bg-uber-inverse-hover",
+    );
+  });
+
   it("defaults to type=button so it never submits a form", () => {
     render(<Button>Save</Button>);
     expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("type", "button");

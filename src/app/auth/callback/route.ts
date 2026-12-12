@@ -7,7 +7,21 @@ export async function GET(request: Request) {
   const code = searchParams.get("code");
   if (code) {
     const supabase = await createClient();
-    await supabase.auth.exchangeCodeForSession(code);
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) {
+      const signIn = new URL("/sign-in", origin);
+      signIn.searchParams.set("error", "We could not complete sign-in. Please try again.");
+      signIn.searchParams.set("next", safeNextPath(searchParams.get("next")));
+      return NextResponse.redirect(signIn);
+    }
   }
-  return NextResponse.redirect(new URL(safeNextPath(searchParams.get("next")), origin));
+  const destination = new URL(safeNextPath(searchParams.get("next")), origin);
+  destination.searchParams.set("guestDraft", "migrate");
+  const response = NextResponse.redirect(destination);
+  response.cookies.set("vizify_guest_draft_migration", "1", {
+    path: "/",
+    sameSite: "lax",
+    maxAge: 300,
+  });
+  return response;
 }

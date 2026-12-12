@@ -31,7 +31,7 @@ export default function ViewSwitch({
     <div
       role="radiogroup"
       aria-label="View"
-      className="flex h-[40px] shrink-0 items-center gap-[2px] rounded-[8px] bg-sunken p-[3px]"
+      className="flex h-[40px] min-w-0 max-w-full shrink-0 items-center gap-[2px] overflow-x-auto rounded-[8px] bg-sunken p-[3px]"
     >
       {OPTIONS.map((o) => {
         const active = o.value === value;

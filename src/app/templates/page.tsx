@@ -10,7 +10,7 @@ export default function TemplatesPage() {
         </Link>
       </header>
       <section className="mx-auto max-w-[1000px] px-[24px] py-[64px]">
-        <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#4b62ff]">
+        <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-uber-accent">
           Resume themes
         </p>
         <h1 className="mt-[10px] text-[42px] font-bold tracking-[-0.04em]">Choose your style</h1>
@@ -19,7 +19,7 @@ export default function TemplatesPage() {
         </p>
         <Link
           href="/editor"
-          className="mt-[24px] inline-flex h-[48px] items-center rounded-[8px] bg-[#111827] px-[16px] text-[14px] font-bold text-white"
+          className="mt-[24px] inline-flex h-[48px] items-center rounded-[8px] bg-black px-[16px] text-[14px] font-bold text-white"
         >
           Open the resume builder
         </Link>

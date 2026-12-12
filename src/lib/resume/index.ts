@@ -8,6 +8,9 @@ type Col = (typeof COLS)[number];
 type Row = ResumeRow;
 type ResumeLayout = "graphic" | "sidebar" | "executive" | "uiux";
 
+const RESUME_FONTS_URL =
+  "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700&family=Fraunces:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;700&family=IBM+Plex+Sans:wght@400;700&family=Inter:wght@400;700&family=Lato:wght@400;700&family=Libre+Baskerville:wght@400;700&family=Lora:wght@400;700&family=Manrope:wght@400;700&family=Merriweather:wght@400;700&family=Montserrat:wght@400;500;600;700;800&family=Nunito+Sans:wght@400;700&family=Open+Sans:wght@400;600;700&family=Outfit:wght@400;700&family=Playfair+Display:wght@400;700&family=Plus+Jakarta+Sans:wght@400;700&family=Poppins:wght@400;700&family=Raleway:wght@400;500;600;700;800&family=Roboto:wght@400;700&family=Roboto+Slab:wght@600;700;800&family=Source+Sans+3:wght@400;700&family=Source+Serif+4:wght@400;700&family=Space+Grotesk:wght@400;700&display=swap";
+
 const ESC: Record<string, string> = {
   "&": "&amp;",
   "<": "&lt;",
@@ -40,6 +43,29 @@ const TEMPLATES = new Map(
 
 const RESUME_PREVIEW_SCRIPT = `<script>
 var content = document.getElementById("resume-content");
+var pageFit = null;
+function fitResumeToPage(settings) {
+  if (!content || !settings || !Number.isFinite(settings.pageWidth) || !Number.isFinite(settings.pageHeight)) return;
+  var resume = content.querySelector(".resume");
+  if (!resume) return;
+  document.body.style.padding = "0";
+  document.body.style.background = "#fff";
+  resume.style.removeProperty("zoom");
+  resume.style.setProperty("width", settings.pageWidth + "px", "important");
+  resume.style.setProperty("max-width", settings.pageWidth + "px", "important");
+  resume.style.setProperty("min-height", settings.pageHeight + "px", "important");
+  var contentWidth = Math.max(resume.offsetWidth, resume.scrollWidth);
+  var contentHeight = Math.max(resume.offsetHeight, resume.scrollHeight);
+  var scale = Math.min(
+    1,
+    (settings.pageWidth * 0.985) / contentWidth,
+    (settings.pageHeight * 0.985) / contentHeight
+  );
+  resume.style.zoom = String(scale);
+  resume.style.setProperty("width", settings.pageWidth / scale + "px", "important");
+  resume.style.setProperty("max-width", settings.pageWidth / scale + "px", "important");
+  resume.style.setProperty("min-height", settings.pageHeight / scale + "px", "important");
+}
 function reportHeight() {
   requestAnimationFrame(function() {
     var page = content ? content.querySelector(".resume") : null;
@@ -69,13 +95,35 @@ if (content && window.ResizeObserver) {
   resizeObserver.observe(document.documentElement);
 }
 window.addEventListener("load", reportHeight);
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(reportHeight);
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(function() {
+    if (pageFit) fitResumeToPage(pageFit);
+    reportHeight();
+  });
+}
 window.addEventListener("message", function(event) {
   if (event.source !== window.parent || !event.data || event.data.type !== "vizify:resume-preview" || typeof event.data.html !== "string") return;
   if (!content) return;
+  if (!document.getElementById("resume-fonts")) {
+    var fontLink = document.createElement("link");
+    fontLink.id = "resume-fonts";
+    fontLink.rel = "stylesheet";
+    fontLink.href = ${JSON.stringify(RESUME_FONTS_URL)};
+    fontLink.onload = function() {
+      if (pageFit) fitResumeToPage(pageFit);
+      reportHeight();
+    };
+    document.head.appendChild(fontLink);
+  }
   var styleElement = document.getElementById("resume-styles");
   if (styleElement && typeof event.data.css === "string") {
-    styleElement.textContent = event.data.css + "\\n@media (prefers-reduced-motion: no-preference) { .resume, .resume * { transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, font-size 180ms ease, line-height 180ms ease; } }";
+    styleElement.textContent =
+      event.data.css +
+      "\\n#resume-content .resume .r-head, #resume-content .resume .r-body, #resume-content .resume .r-sec, #resume-content .resume .r-entry, #resume-content .resume .r-line, #resume-content .resume .r-bullets, #resume-content .resume .r-list, #resume-content .resume .r-contact, #resume-content .resume .r-clist, #resume-content .resume .r-side, #resume-content .resume .r-main { min-width: 0 !important; max-width: 100% !important; }" +
+      "\\n#resume-content .resume .r-text, #resume-content .resume .r-bullets li, #resume-content .resume .r-list li, #resume-content .resume .r-contact li, #resume-content .resume .r-clist li { overflow-wrap: anywhere !important; }" +
+      "\\n#resume-content .resume .r-contact { flex-wrap: wrap !important; }" +
+      "\\n#resume-content .resume .r-contact li { white-space: normal !important; }" +
+      "\\n@media (prefers-reduced-motion: no-preference) { .resume, .resume * { transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, font-size 180ms ease, line-height 180ms ease; } }";
   }
   if (typeof event.data.layout === "string") document.body.dataset.layout = event.data.layout;
   else delete document.body.dataset.layout;
@@ -118,8 +166,13 @@ window.addEventListener("message", function(event) {
   currentChildren.slice(nextChildren.length).forEach(function(child) {
     if (child.parentNode === content) content.removeChild(child);
   });
+  if (event.data.fitToPage === true) {
+    pageFit = event.data;
+    fitResumeToPage(pageFit);
+  }
   reportHeight();
 });
+window.parent.postMessage({ type: "vizify:resume-preview-ready" }, "*");
 </script>`;
 
 function render(name: string, values: Record<string, string> = {}): string {
@@ -256,6 +309,50 @@ function renderSection(name: string, rows: Row[], layout?: ResumeLayout): string
   return render("section", { KIND: kind, NAME: esc(name), BODY: body });
 }
 
+function emptyResume(layout?: ResumeLayout): string {
+  const header = render("header", {
+    PHOTO: "",
+    IDENTITY: "",
+    CONTACTS: "",
+    DECORATIONS: layout === "uiux" ? render("uiux-stickers") : "",
+  });
+
+  if (layout === "uiux") {
+    return render("article-uiux", {
+      HEADER: header,
+      CONTACT_SECTION: "",
+      BODY: "",
+      SOCIALS: render("uiux-socials"),
+    });
+  }
+  if (layout === "executive") {
+    return render("article-executive", { HEADER: header, BODY: "" });
+  }
+  if (layout === "graphic") {
+    return render("article-graphic", {
+      HEADER: header,
+      ABOUT: "",
+      SIDEBAR: "",
+      CONTACT_SECTION: "",
+      MAIN: "",
+    });
+  }
+  if (layout === "sidebar") {
+    return render("article-sidebar", {
+      HEADER: header,
+      CONTACT_SECTION: "",
+      SIDEBAR: "",
+      MAIN: "",
+    });
+  }
+
+  return render("article-default", {
+    HEADER: header,
+    CONTACT_SECTION: "",
+    BODY: "",
+  });
+}
+
 /** Converts resume CSV into HTML. All user-provided text and image sources are escaped. */
 export function resumeToHtml(
   csv: string,
@@ -269,7 +366,7 @@ export function resumeToHtml(
       MESSAGE: `Resume view needs columns: ${COLS.join(", ")}. Missing: ${missing.join(", ")}. Use the Template button for the right format.`,
     });
   }
-  if (rows.length === 0) return "";
+  if (rows.length === 0) return emptyResume(layout);
 
   let name = "";
   let role = "";
@@ -308,6 +405,7 @@ export function resumeToHtml(
       }),
     )
     .join("");
+  const contactsInSection = layout === "uiux" || layout === "graphic" || layout === "sidebar";
   const displayName =
     layout === "graphic" && name.includes(" ")
       ? (() => {
@@ -323,12 +421,14 @@ export function resumeToHtml(
       NAME: name ? displayName : "",
       ROLE: role ? render("role", { VALUE: esc(role) }) : "",
     }),
-    CONTACTS: contactItems ? render("contact-list", { ITEMS: contactItems }) : "",
+    CONTACTS:
+      contactItems && !contactsInSection ? render("contact-list", { ITEMS: contactItems }) : "",
     DECORATIONS: layout === "uiux" ? render("uiux-stickers") : "",
   });
-  const contactSection = contactItems
-    ? render("contact-section", { NAME: esc(contactName), ITEMS: contactItems })
-    : "";
+  const contactSection =
+    contactItems && contactsInSection
+      ? render("contact-section", { NAME: esc(contactName), ITEMS: contactItems })
+      : "";
   const renderedSections = [...sections].map(([sectionName, sectionRows]) => ({
     kind: kindOf(sectionName),
     html: renderSection(sectionName, sectionRows, layout),
@@ -402,6 +502,7 @@ export function buildResumeDocument(
   const safeCss = css.replace(/<\/style/gi, "<\\/style");
   return render("document", {
     RESUME_CSS: safeCss,
+    FONT_STYLESHEET: `<link rel="stylesheet" href="${RESUME_FONTS_URL}">`,
     LAYOUT: layout ?? "",
     RESUME: resumeToHtml(csv, photo, layout, fallbackPhoto),
     PREVIEW_SCRIPT: "",
@@ -412,6 +513,7 @@ export function buildResumePreviewDocument(css: string, layout?: ResumeLayout): 
   const safeCss = css.replace(/<\/style/gi, "<\\/style");
   return render("document", {
     RESUME_CSS: safeCss,
+    FONT_STYLESHEET: "",
     LAYOUT: layout ?? "",
     RESUME: "",
     PREVIEW_SCRIPT: RESUME_PREVIEW_SCRIPT,

@@ -40,7 +40,7 @@ export default function ProjectsSection({
         {projects.map((project, index) => (
           <article
             key={project.id}
-            className="grid gap-x-3 gap-y-2 border-b border-[#EFEFE9] pb-4 sm:grid-cols-2"
+            className="grid gap-x-3 gap-y-2 border-b border-[#eeeeee] pb-4 sm:grid-cols-2"
           >
             <input
               aria-label="Project name"
@@ -76,7 +76,7 @@ export default function ProjectsSection({
               <button
                 type="button"
                 aria-label="Remove project"
-                className="mb-1.5 flex h-[43px] w-9 shrink-0 items-center justify-center rounded-md text-[#66716B] transition-colors hover:bg-[#F6F5EF] hover:text-red-700"
+                className="mb-1.5 flex h-[43px] w-9 shrink-0 items-center justify-center rounded-md text-[#757575] transition-colors hover:bg-[#F6F5EF] hover:text-red-700"
                 onClick={() => onChange(projects.filter((_, current) => current !== index))}
               >
                 <svg
@@ -97,7 +97,7 @@ export default function ProjectsSection({
       </div>
       <button
         type="button"
-        className="mt-[10px] inline-flex items-center gap-2 border-t border-[#EFEFE9] pt-3 text-sm font-semibold text-ink hover:text-[#284c3e]"
+        className="mt-[10px] inline-flex items-center gap-2 border-t border-[#eeeeee] pt-3 text-sm font-semibold text-ink hover:text-[#276ef1]"
         onClick={() =>
           onChange([
             ...projects,

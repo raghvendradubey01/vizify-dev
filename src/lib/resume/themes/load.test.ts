@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { resolveResumeThemeCss } from "../resume";
+import { DEFAULT_RESUME_THEME_ID, resolveResumeThemeCss } from "../resume";
 import { loadResumeThemes } from "./load";
 
 describe("resume theme registry", () => {
   it("loads only the requested resume themes in dropdown order", () => {
-    expect(loadResumeThemes().map(({ id, name, hint }) => [id, name, hint])).toEqual([
+    const themes = loadResumeThemes();
+
+    expect(themes.map(({ id, name, hint }) => [id, name, hint])).toEqual([
       ["resume-ledger", "Ledger", undefined],
       ["resume-margin", "Margin", undefined],
       ["resume-boardroom", "Boardroom", "ATS-friendly"],
       ["resume-plain", "Plain", "ATS-friendly"],
     ]);
+    expect(themes.find(({ id }) => id === DEFAULT_RESUME_THEME_ID)?.css).toContain(".resume {");
   });
 
   it("lets Ledger use the full available page width", () => {
@@ -33,6 +36,8 @@ describe("resume theme registry", () => {
       ".resume--plain {}",
     );
     expect(resolveResumeThemeCss(themes, "resume-pop", ".legacy-pop {}")).toBe(".resume--plain {}");
+    expect(resolveResumeThemeCss(themes, "resume-classic", "")).toBe(".resume--plain {}");
+    expect(resolveResumeThemeCss(themes, null, "")).toBe(".resume--plain {}");
     expect(resolveResumeThemeCss(themes, null, ".custom {}")).toBe(".custom {}");
   });
 

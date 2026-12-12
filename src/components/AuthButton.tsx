@@ -1,24 +1,36 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import type { User } from "@supabase/supabase-js";
 import Button from "@/components/Button";
 import { createClient } from "@/lib/supabase/client";
 
 const INPUT =
-  "h-[40px] w-full rounded-[8px] border border-line bg-surface px-[12px] text-[14px] text-ink outline-none focus-visible:outline-2 focus-visible:outline-[#0098c4]";
+  "h-[40px] w-full rounded-[8px] border border-line bg-surface px-[12px] text-[14px] text-ink outline-none focus-visible:outline-2 focus-visible:outline-[#276ef1]";
 
 export default function AuthButton({
   user,
   onSignOut,
+  activeResumeHref = "/editor",
+  projectCount,
+  onOpenProjects,
+  onQuickSwitch,
 }: {
   user: User | null;
   onSignOut: () => void;
+  activeResumeHref?: string;
+  projectCount?: number;
+  onOpenProjects?: () => void;
+  onQuickSwitch?: () => void;
 }) {
   const supabase = createClient();
   const [open, setOpen] = useState(false);
   const [openMenu, setOpenMenu] = useState(false);
+  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 12 });
+  const accountButtonRef = useRef<HTMLButtonElement>(null);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<"in" | "up">("in");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -27,31 +39,144 @@ export default function AuthButton({
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
 
+  useLayoutEffect(() => {
+    if (!openMenu) return;
+
+    function positionMenu() {
+      const button = accountButtonRef.current;
+      const menu = accountMenuRef.current;
+      if (!button || !menu) return;
+
+      const buttonRect = button.getBoundingClientRect();
+      const menuWidth = Math.min(
+        menu.getBoundingClientRect().width || 244,
+        Math.max(0, window.innerWidth - 24),
+      );
+      setMenuPosition({
+        top: buttonRect.bottom + 8,
+        left: Math.max(
+          12,
+          Math.min(buttonRect.right - menuWidth, window.innerWidth - menuWidth - 12),
+        ),
+      });
+    }
+
+    positionMenu();
+    window.addEventListener("resize", positionMenu);
+    window.addEventListener("scroll", positionMenu, true);
+    return () => {
+      window.removeEventListener("resize", positionMenu);
+      window.removeEventListener("scroll", positionMenu, true);
+    };
+  }, [openMenu]);
+
   if (user) {
+    const displayName =
+      (typeof user.user_metadata?.full_name === "string" && user.user_metadata.full_name) ||
+      (typeof user.user_metadata?.name === "string" && user.user_metadata.name) ||
+      user.email?.split("@")[0] ||
+      "Account";
+    const initials =
+      displayName
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part[0] ?? "")
+        .join("")
+        .toUpperCase() || "U";
+
     return (
-      <div className="relative">
+      <div>
         <button
+          ref={accountButtonRef}
           type="button"
           aria-label="Account menu"
           aria-expanded={openMenu}
           onClick={() => setOpenMenu((value) => !value)}
-          className="grid h-[36px] w-[36px] place-items-center rounded-full bg-[#edf7fa] text-[12px] font-semibold text-accent-light"
+          className="flex h-[40px] max-w-[180px] cursor-pointer items-center gap-[8px] rounded-[9px] border border-white/10 bg-white/[0.06] px-[8px] text-left text-[13px] font-medium text-white transition-colors hover:bg-white/[0.1]"
         >
-          {(user.email?.slice(0, 1) ?? "U").toUpperCase()}
+          <span className="grid size-[24px] shrink-0 place-items-center rounded-[6px] bg-white text-[11px] font-semibold text-black">
+            {initials}
+          </span>
+          <svg
+            viewBox="0 0 16 16"
+            className="size-[12px] shrink-0 text-white/60"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            aria-hidden="true"
+          >
+            <path d="m4 6 4 4 4-4" />
+          </svg>
         </button>
         {openMenu && (
-          <div className="absolute right-0 top-[42px] z-50 w-[220px] rounded-[10px] border border-line bg-surface p-[8px] shadow-lg">
-            <p className="truncate px-[8px] py-[6px] text-[12px] text-ink3">{user.email}</p>
+          <div
+            ref={accountMenuRef}
+            role="menu"
+            className="fixed z-[100] w-[244px] max-w-[calc(100vw-24px)] overflow-y-auto rounded-[14px] border border-line bg-surface text-ink shadow-[0_14px_38px_-12px_rgba(0,0,0,0.28)]"
+            style={menuPosition}
+          >
+            <div className="border-b border-line px-[14px] py-[12px]">
+              <p className="truncate text-[13px] font-semibold text-ink">{displayName}</p>
+              <p className="mt-[2px] truncate text-[12px] text-ink3">{user.email}</p>
+            </div>
+            {onOpenProjects && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenu(false);
+                  onOpenProjects();
+                }}
+                className="block w-full px-[14px] py-[10px] text-left text-[13px] text-ink transition-colors hover:bg-sunken focus-visible:bg-sunken focus-visible:outline-none"
+              >
+                All projects{projectCount !== undefined ? ` (${projectCount})` : ""}
+              </button>
+            )}
+            {onQuickSwitch && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenu(false);
+                  onQuickSwitch();
+                }}
+                className="block w-full px-[14px] py-[10px] text-left text-[13px] text-ink transition-colors hover:bg-sunken focus-visible:bg-sunken focus-visible:outline-none"
+              >
+                Quick switch drawer
+              </button>
+            )}
+            <Link
+              href={activeResumeHref}
+              role="menuitem"
+              onClick={() => setOpenMenu(false)}
+              className="block px-[14px] py-[10px] text-[13px] text-ink transition-colors hover:bg-sunken focus-visible:bg-sunken focus-visible:outline-none"
+            >
+              Open active resume
+            </Link>
             <button
               type="button"
-              className="w-full rounded-[6px] px-[8px] py-[8px] text-left text-[13px] text-ink hover:bg-sunken"
+              role="menuitem"
+              className="w-full border-t border-line px-[14px] py-[10px] text-left text-[13px] font-medium text-red-600 transition-colors hover:bg-red-50 focus-visible:bg-red-50 focus-visible:outline-none"
               onClick={async () => {
                 await supabase.auth.signOut();
                 setOpenMenu(false);
                 onSignOut();
               }}
             >
-              Sign out
+              <span className="inline-flex items-center gap-[8px]">
+                <svg
+                  viewBox="0 0 16 16"
+                  className="size-[14px]"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  aria-hidden="true"
+                >
+                  <path d="M6.5 3H3.75A.75.75 0 0 0 3 3.75v8.5c0 .41.34.75.75.75H6.5M9 5l3 3-3 3m3-3H6" />
+                </svg>
+                Sign out
+              </span>
             </button>
           </div>
         )}

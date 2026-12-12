@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import Playground from "@/components/Playground";
+import { getEditorThemes } from "@/lib/editor-themes";
 import { loadResumeThemes } from "@/lib/resume/themes/load";
 import { loadThemes } from "@/lib/table/themes/load";
 
@@ -22,8 +23,6 @@ async function EditorPlayground() {
 }
 
 async function CachedEditorPlayground() {
-  "use cache";
-  const themes = loadThemes();
-  const resumeThemes = loadResumeThemes();
+  const { themes, resumeThemes } = await getEditorThemes();
   return <Playground themes={themes} resumeThemes={resumeThemes} />;
 }

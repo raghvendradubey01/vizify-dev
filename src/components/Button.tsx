@@ -2,13 +2,13 @@ import type { ComponentProps } from "react";
 
 const BASE =
   "flex h-[40px] shrink-0 cursor-pointer items-center justify-center gap-[8px] rounded-[8px] text-[14px] font-semibold " +
-  "transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0098c4] " +
+  "transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-uber-accent " +
   "disabled:cursor-default disabled:opacity-50";
 
 const VARIANTS = {
   outline: "border border-line bg-surface px-[16px] text-ink hover:bg-sunken active:bg-line",
   primary:
-    "bg-accent-light px-[16px] text-ed hover:brightness-95 active:brightness-90 data-open:brightness-90",
+    "bg-uber-black px-[16px] text-uber-white hover:bg-uber-inverse-hover active:bg-uber-inverse-surface data-open:bg-uber-inverse-surface",
   ghost: "px-[12px] text-ink hover:bg-sunken active:bg-line",
 } as const;
 

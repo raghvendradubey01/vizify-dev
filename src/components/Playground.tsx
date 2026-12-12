@@ -13,6 +13,7 @@ import {
 } from "@headlessui/react";
 import liveDot from "@/assets/icons/live-dot.svg";
 import Button, { buttonClass } from "@/components/Button";
+import Dashboard from "@/components/Dashboard";
 import EditorPane from "@/components/EditorPane";
 import ExportMenu from "@/components/ExportMenu";
 import { download, printHtml } from "@/lib/export";
@@ -31,7 +32,6 @@ import {
 } from "@/lib/features";
 import AuthButton from "@/components/AuthButton";
 import SaveStatus, { type SaveState } from "@/components/SaveStatus";
-import Dashboard from "@/components/Dashboard";
 import SimpleResumeForm from "@/components/SimpleResumeForm";
 import SectionsPanel from "@/components/simple-resume/SectionsPanel";
 import { AiTailorPanel, AtsObserverPanel } from "@/components/simple-resume/ResumeToolsPanels";
@@ -54,7 +54,7 @@ import {
   type NormalizedResumeStyleSettings,
   type ResumeStyleSettings,
 } from "@/lib/resume/form";
-import { PROFESSION_PRESETS } from "@/lib/resume/presets";
+import { PROFESSION_PRESETS, type ProfessionTemplateStyle } from "@/lib/resume/presets";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -67,15 +67,23 @@ import {
 import { DEFAULT_ID_CARD_CSV, ID_CARD_THEMES, buildIdCardDocument } from "@/lib/cards";
 import {
   clearLocal,
+  createGuestProject,
+  getActiveGuestProjectId,
+  getGuestProject,
+  listGuestProjects,
+  persistGuestModeSession,
   persist,
   persistResumeMode,
   persistResumeStyle,
   restore,
+  restoreGuestModeSession,
   restoreResumeMode,
   restoreResumeStyle,
+  saveGuestProject,
   savePhoto,
   saveSidebar,
   VIEWS,
+  GUEST_PROJECT_LIMIT,
   type Work,
 } from "@/lib/storage";
 import {
@@ -106,6 +114,28 @@ const SIDEBAR_MIN = 280;
 const PREVIEW_MIN = 360;
 const AUTOSAVE_MS = 500;
 const PULL_INTERVAL_MS = 30_000;
+const EMPTY_RESUME_CSV = "section,title,subtitle,date,details\n";
+const PROFESSION_STYLE_SETTINGS = {
+  minimal: {
+    typography: "minimal",
+    headingFont: "DM Sans",
+    bodyFont: "DM Sans",
+  },
+  editorial: {
+    typography: "editorial-pair",
+    headingFont: "Fraunces",
+    bodyFont: "Source Sans 3",
+  },
+  modern: {
+    typography: "modern-sans",
+    headingFont: "Plus Jakarta Sans",
+    bodyFont: "Plus Jakarta Sans",
+  },
+} satisfies Record<
+  ProfessionTemplateStyle,
+  Pick<NormalizedResumeStyleSettings, "typography" | "headingFont" | "bodyFont">
+>;
+
 type ConflictSave = {
   view: View;
   csv: string;
@@ -228,21 +258,19 @@ const resumeBuilderCopy: Record<ResumeBuilderSection, { title: string; descripti
   },
 };
 
-export default function Playground({
-  themes,
-  resumeThemes,
-  projectId,
-}: {
-  themes: Theme[];
-  resumeThemes: ThemeOption[];
-  projectId?: string;
-}) {
-  const [view, setView] = useState<View>(DEFAULT_VIEW);
+function createInitialWork(
+  themes: Theme[],
+  resumeThemes: ThemeOption[],
+  project?: CloudProject,
+): Work {
   const defaultResumeTheme =
     resumeThemes.find((theme) => theme.id === DEFAULT_RESUME_THEME_ID) ?? resumeThemes[0];
-  const [data, setData] = useState<Work>({
+  const work: Work = {
     table: { csv: DEFAULT_CSV, css: themes[0]?.css ?? "" },
-    resume: { csv: DEFAULT_RESUME_CSV, css: defaultResumeTheme?.css ?? "" },
+    resume: {
+      csv: project?.view === "resume" ? (project.csv ?? EMPTY_RESUME_CSV) : DEFAULT_RESUME_CSV,
+      css: defaultResumeTheme?.css ?? "",
+    },
     idcard: {
       csv: DEFAULT_ID_CARD_CSV,
       css: ID_CARD_THEMES[0]?.css ?? "",
@@ -250,68 +278,139 @@ export default function Playground({
     board: { csv: BOARD_CSV, css: boardThemeOptions[0]?.css ?? "" },
     cards: { csv: CARDS_CSV, css: cardsThemeOptions[0]?.css ?? "" },
     certificates: { csv: CERTIFICATES_CSV, css: certificatesThemeOptions[0]?.css ?? "" },
-  });
-  const [photo, setPhoto] = useState("");
+  };
+
+  if (project) {
+    const previous = work[project.view];
+    work[project.view] = {
+      csv: project.csv ?? previous.csv,
+      css:
+        project.view === "resume"
+          ? resolveResumeThemeCss(resumeThemes, project.themeId, project.css ?? previous.css)
+          : (project.css ?? previous.css),
+    };
+  }
+
+  return work;
+}
+
+export default function Playground({
+  themes,
+  resumeThemes,
+  projectId,
+  initialProject,
+  initialProjectError = "",
+}: {
+  themes: Theme[];
+  resumeThemes: ThemeOption[];
+  projectId?: string;
+  initialProject?: CloudProject;
+  initialProjectError?: string;
+}) {
+  const searchParams = useSearchParams();
+  const requestedProjectId = projectId ?? searchParams.get("p");
+  const requestedGuestProjectId = searchParams.get("guestProject");
+  const [view, setView] = useState<View>(initialProject?.view ?? DEFAULT_VIEW);
+  const defaultResumeTheme =
+    resumeThemes.find((theme) => theme.id === DEFAULT_RESUME_THEME_ID) ?? resumeThemes[0];
+  const [data, setData] = useState<Work>(() =>
+    createInitialWork(themes, resumeThemes, initialProject),
+  );
+  const [photo, setPhoto] = useState(initialProject?.photo ?? "");
   const [candidateIndex, setCandidateIndex] = useState(0);
-  const [loaded, setLoaded] = useState(false);
-  const [status, setStatus] = useState<SaveState>("idle");
+  const [loaded, setLoaded] = useState(!requestedProjectId || Boolean(initialProject));
+  const [projectCount, setProjectCount] = useState<number | null>(null);
+  const [status, setStatus] = useState<SaveState>(initialProject ? "saved" : "idle");
   const [retryableFailure, setRetryableFailure] = useState(false);
-  const [projectLoadError, setProjectLoadError] = useState("");
-  const [projectName, setProjectName] = useState("Untitled project");
-  const [nameDraft, setNameDraft] = useState("Untitled project");
+  const [projectLoadError, setProjectLoadError] = useState(initialProjectError);
+  const [projectLoadAttempt, setProjectLoadAttempt] = useState(0);
+  const [projectName, setProjectName] = useState(
+    initialProject?.name ?? (requestedProjectId ? "Resume" : "Untitled project"),
+  );
+  const [nameDraft, setNameDraft] = useState(
+    initialProject?.name ?? (requestedProjectId ? "Resume" : "Untitled project"),
+  );
   const [renaming, setRenaming] = useState(false);
   const [conflictOpen, setConflictOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [dataCollapsed, setDataCollapsed] = useState(false);
   const [cssCollapsed, setCssCollapsed] = useState(false);
-  const [resumeMode, setResumeMode] = useState<ResumeEditorMode>(() => restoreResumeMode("draft"));
+  const [resumeMode, setResumeMode] = useState<ResumeEditorMode>("simple");
   const [resumeModeError, setResumeModeError] = useState("");
   const [builderSection, setBuilderSection] = useState<ResumeBuilderSection>("content");
-  const [resumeStyle, setResumeStyle] = useState<NormalizedResumeStyleSettings>(() =>
-    restoreResumeStyle("draft"),
-  );
+  const [resumeStyle, setResumeStyle] =
+    useState<NormalizedResumeStyleSettings>(DEFAULT_RESUME_STYLE);
   const [simpleMobilePreview, setSimpleMobilePreview] = useState(false);
-  const [simplePreviewHeight, setSimplePreviewHeight] = useState(() =>
-    resumeStyle.paperSize === "A4"
-      ? resumeStyle.orientation === "landscape"
-        ? 794
-        : 1123
-      : resumeStyle.orientation === "landscape"
-        ? 816
-        : 1056,
-  );
   const [simplePreviewBounds, setSimplePreviewBounds] = useState({
     width: 0,
     height: 0,
   });
   const [simplePreviewZoom, setSimplePreviewZoom] = useState(100);
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT);
-  const [projectManagerOpen, setProjectManagerOpen] = useState(false);
+  const [guestDraftBannerVisible, setGuestDraftBannerVisible] = useState(true);
+  const [guestSession, setGuestSession] = useState({ mode: false, resolved: false });
+  const [quickSwitchOpen, setQuickSwitchOpen] = useState(false);
   const previewFrameRef = useRef<HTMLIFrameElement>(null);
   const simplePreviewCanvasRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const requestedProjectId = projectId ?? searchParams.get("p");
+  const guestQueryMode = searchParams.get("guest") === "1";
+  const forceGuestMode = guestQueryMode || guestSession.mode;
   const requestedProfession = searchParams.get("profession");
   const requestedProfessionApplied = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const { user, loading: userLoading } = useUser();
-  const userId = user?.id ?? null;
+  const userId = forceGuestMode || !guestSession.resolved ? null : (user?.id ?? null);
   const userIdRef = useRef(userId);
+  useEffect(() => {
+    if (!requestedProjectId || user || userLoading) return;
+
+    const next = `/editor/${encodeURIComponent(requestedProjectId)}`;
+    window.location.replace(`/sign-in?next=${encodeURIComponent(next)}`);
+  }, [requestedProjectId, user, userLoading]);
+  useEffect(() => {
+    if (!requestedProjectId || !userId) return;
+    let active = true;
+    listProjects()
+      .then((projects) => {
+        if (active) setProjectCount(projects.length);
+      })
+      .catch((error) => {
+        console.error("Could not load project count", error);
+      });
+    return () => {
+      active = false;
+    };
+  }, [requestedProjectId, userId]);
+  useEffect(() => {
+    if (userId || !guestSession.resolved) return;
+    const timer = window.setTimeout(() => {
+      setProjectCount(listGuestProjects().length);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [guestSession.resolved, requestedGuestProjectId, userId]);
   useLayoutEffect(() => {
     userIdRef.current = userId;
   }, [userId]);
-  const [cloudReady, setCloudReady] = useState(false);
-  const projectIds = useRef<Partial<Record<View, string>>>({});
+  const [cloudReady, setCloudReady] = useState(Boolean(initialProject));
+  const projectPending = Boolean(
+    requestedProjectId && ((!initialProject && userLoading) || (user && !cloudReady)),
+  );
+  const projectIds = useRef<Partial<Record<View, string>>>(
+    initialProject ? { [initialProject.view]: initialProject.id } : {},
+  );
   const dirty = useRef<Partial<Record<View, boolean>>>({});
-  const etags = useRef<Partial<Record<View, string | null>>>({});
-  const updatedAts = useRef<Partial<Record<View, string>>>({});
+  const etags = useRef<Partial<Record<View, string | null>>>(
+    initialProject ? { [initialProject.view]: initialProject.etag ?? null } : {},
+  );
+  const updatedAts = useRef<Partial<Record<View, string>>>(
+    initialProject?.updatedAt ? { [initialProject.view]: initialProject.updatedAt } : {},
+  );
   const revisions = useRef<Partial<Record<View, number>>>({});
   const photoDirty = useRef(false);
   const dataRef = useRef(data);
   const photoRef = useRef(photo);
   const viewRef = useRef(view);
-  const themeIdRef = useRef<string | null>(null);
+  const themeIdRef = useRef<string | null>(initialProject?.themeId ?? null);
   const projectNameRef = useRef(projectName);
   const nameDraftRef = useRef(nameDraft);
   useLayoutEffect(() => {
@@ -321,6 +420,15 @@ export default function Playground({
   const savePromise = useRef<Promise<boolean> | null>(null);
   const nameSavePromise = useRef<Promise<boolean> | null>(null);
   const flushPendingSaveRef = useRef<() => Promise<boolean>>(async () => false);
+
+  useEffect(() => {
+    if (!initialProject || initialProject.view !== "resume") return;
+    const timer = window.setTimeout(() => {
+      setResumeMode(restoreResumeMode(initialProject.id));
+      setResumeStyle(restoreResumeStyle(initialProject.id));
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [initialProject]);
   const conflictSaveRef = useRef<ConflictSave | null>(null);
   const conflictNameRef = useRef<string | null>(null);
   const retryTimersRef = useRef<number[]>([]);
@@ -377,7 +485,59 @@ export default function Playground({
 
   // Restore saved work after mount (avoids SSR hydration mismatch).
   useEffect(() => {
+    const restoredGuestMode = guestQueryMode || restoreGuestModeSession();
+    if (guestQueryMode && persistGuestModeSession()) {
+      router.replace(
+        requestedGuestProjectId
+          ? `/editor?guestProject=${encodeURIComponent(requestedGuestProjectId)}`
+          : "/editor",
+        { scroll: false },
+      );
+    }
+    // Resolve session storage before allowing authenticated cloud loading.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setGuestSession({ mode: restoredGuestMode, resolved: true });
+  }, [guestQueryMode, requestedGuestProjectId, router]);
+
+  useEffect(() => {
+    if (requestedProjectId) return;
+
+    if (requestedGuestProjectId) {
+      const guestProject = getGuestProject(requestedGuestProjectId);
+      if (!guestProject) {
+        const timer = window.setTimeout(() => {
+          setProjectLoadError("This guest project is not available in this browser.");
+          setLoaded(true);
+        }, 0);
+        return () => window.clearTimeout(timer);
+      }
+
+      const projectCss =
+        resolveResumeThemeCss(resumeThemes, guestProject.themeId, guestProject.css) ??
+        guestProject.css;
+      const next = {
+        ...dataRef.current,
+        resume: { csv: guestProject.csv, css: projectCss },
+      };
+      dataRef.current = next;
+      setData(next);
+      setView("resume");
+      viewRef.current = "resume";
+      setProjectName(guestProject.name);
+      setNameDraft(guestProject.name);
+      setResumeMode(restoreResumeMode(guestProject.id));
+      setResumeStyle(restoreResumeStyle(guestProject.id));
+      setPhoto(guestProject.photo);
+      photoRef.current = guestProject.photo;
+      setStatus("saved");
+      setLoaded(true);
+      return;
+    }
+
     const saved = restore();
+    // Restore browser-only preferences after hydration so the server and first client render match.
+    setResumeMode(restoreResumeMode("draft"));
+    setResumeStyle(restoreResumeStyle("draft"));
     const cssForTheme = (
       list: { id: string; css: string }[],
       savedCss: string | null,
@@ -459,22 +619,84 @@ export default function Playground({
     photoRef.current = saved.photo;
     if (saved.photo) setPhoto(saved.photo);
     setLoaded(true);
-  }, [resumeThemes, themes]);
+  }, [requestedProjectId, requestedGuestProjectId, resumeThemes, themes]);
+
+  useEffect(() => {
+    if (
+      userLoading ||
+      userId ||
+      !guestSession.resolved ||
+      !loaded ||
+      requestedProjectId ||
+      requestedGuestProjectId
+    ) {
+      return;
+    }
+
+    const guestProjects = listGuestProjects();
+    const activeProject = guestProjects.find((project) => project.id === getActiveGuestProjectId());
+    if (activeProject) {
+      router.replace(`/editor?guestProject=${encodeURIComponent(activeProject.id)}`, {
+        scroll: false,
+      });
+      return;
+    }
+
+    const resume = dataRef.current.resume;
+    const created = createGuestProject({
+      name: projectNameRef.current === "Untitled project" ? "Resume Draft" : projectNameRef.current,
+      csv: resume.csv,
+      css: resume.css,
+      themeId: themeIdRef.current,
+      photo: photoRef.current,
+    });
+    if (!created) {
+      setProjectLoadError("Could not save your guest project in this browser.");
+      return;
+    }
+
+    router.replace(`/editor?guestProject=${encodeURIComponent(created.id)}`, { scroll: false });
+  }, [
+    guestSession.resolved,
+    loaded,
+    requestedGuestProjectId,
+    requestedProjectId,
+    router,
+    userId,
+    userLoading,
+  ]);
 
   // Guests: autosave to localStorage shortly after the user stops typing.
   useEffect(() => {
     if (!loaded || userId || requestedProjectId) return;
-    const t = setTimeout(
-      () => setStatus(persist(view, csv, css, themeId ?? "") ? "saved" : "idle"),
-      AUTOSAVE_MS,
-    );
+    const t = setTimeout(() => {
+      if (requestedGuestProjectId && view === "resume") {
+        const project = getGuestProject(requestedGuestProjectId);
+        const saved =
+          project &&
+          saveGuestProject({
+            ...project,
+            csv,
+            css,
+            themeId: themeId ?? null,
+            photo: photoRef.current,
+            updatedAt: new Date().toISOString(),
+          });
+        setStatus(saved ? "saved" : "failed");
+        return;
+      }
+      setStatus(persist(view, csv, css, themeId ?? "") ? "saved" : "idle");
+    }, AUTOSAVE_MS);
 
     return () => clearTimeout(t);
-  }, [view, csv, css, themeId, loaded, userId, requestedProjectId]);
+  }, [view, csv, css, themeId, loaded, userId, requestedProjectId, requestedGuestProjectId, photo]);
 
   // Signed in: load the user's latest project for each view.
   useEffect(() => {
     if (!userId) return;
+    if (requestedProjectId && projectLoadAttempt === 0 && (initialProject || initialProjectError)) {
+      return;
+    }
     let cancelled = false;
     let projectLoadFailed = false;
 
@@ -521,8 +743,10 @@ export default function Playground({
             setResumeStyle(restoreResumeStyle(project.id));
           }
           setStatus("saved");
+          setLoaded(true);
         } else {
           const list = await listProjects();
+          setProjectCount(list.length);
           const latest = new Map<View, CloudProject>();
           for (const project of list) {
             if (VIEWS.includes(project.view) && !latest.has(project.view)) {
@@ -543,6 +767,7 @@ export default function Playground({
           setData((previous) => {
             const next = { ...previous };
             for (const project of full) {
+              if (dirty.current[project.view]) continue;
               next[project.view] = {
                 csv: project.csv ?? previous[project.view].csv,
                 css:
@@ -563,17 +788,20 @@ export default function Playground({
             setResumeMode(restoreResumeMode(resumeProject.id));
             setResumeStyle(restoreResumeStyle(resumeProject.id));
           }
-          photoDirty.current = false;
-          photoRef.current = resumeProject?.photo ?? "";
-          setPhoto(resumeProject?.photo ?? "");
+          if (!photoDirty.current) {
+            photoRef.current = resumeProject?.photo ?? "";
+            setPhoto(resumeProject?.photo ?? "");
+          }
         }
       } catch (error) {
         if (requestedProjectId && !cancelled) {
           projectLoadFailed = true;
           setProjectLoadError(
-            error instanceof Error
-              ? error.message
-              : "Could not open this project. It may have been deleted or you may no longer have access.",
+            error instanceof TypeError
+              ? "Could not connect to the project service. Check your connection and try again."
+              : error instanceof Error
+                ? error.message
+                : "Could not open this project. It may have been deleted or you may no longer have access.",
           );
         }
       } finally {
@@ -584,7 +812,14 @@ export default function Playground({
     return () => {
       cancelled = true;
     };
-  }, [userId, requestedProjectId, resumeThemes]);
+  }, [
+    userId,
+    requestedProjectId,
+    resumeThemes,
+    projectLoadAttempt,
+    initialProject,
+    initialProjectError,
+  ]);
 
   const applyRemoteProject = useCallback(
     (project: CloudProject) => {
@@ -836,6 +1071,14 @@ export default function Playground({
     if (await flushPendingSave()) router.push(destination);
   }
 
+  async function openAllProjects() {
+    if (await flushPendingSave()) router.push("/dashboard");
+  }
+
+  async function openQuickSwitch() {
+    if (await flushPendingSave()) setQuickSwitchOpen(true);
+  }
+
   useEffect(() => {
     viewRef.current = view;
   }, [view]);
@@ -854,9 +1097,23 @@ export default function Playground({
       event.preventDefault();
       const currentView = viewRef.current;
       const current = dataRef.current[currentView];
+      const guestProject = requestedGuestProjectId
+        ? getGuestProject(requestedGuestProjectId)
+        : null;
       const saved =
-        persist(currentView, current.csv, current.css, themeIdRef.current ?? "") &&
-        (currentView !== "resume" || savePhoto(photoRef.current));
+        requestedGuestProjectId && currentView === "resume"
+          ? guestProject
+            ? saveGuestProject({
+                ...guestProject,
+                csv: current.csv,
+                css: current.css,
+                themeId: themeIdRef.current,
+                photo: photoRef.current,
+                updatedAt: new Date().toISOString(),
+              })
+            : false
+          : persist(currentView, current.csv, current.css, themeIdRef.current ?? "") &&
+            (currentView !== "resume" || savePhoto(photoRef.current));
       if (!saved) {
         setRetryableFailure(false);
         setStatus("failed");
@@ -871,7 +1128,7 @@ export default function Playground({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [cloudReady]);
+  }, [cloudReady, requestedGuestProjectId]);
 
   useEffect(() => {
     return () => {
@@ -931,7 +1188,6 @@ export default function Playground({
     etags.current = {};
     updatedAts.current = {};
     revisions.current = {};
-    setProjectManagerOpen(false);
     setCloudReady(false);
     photoDirty.current = false;
     photoRef.current = "";
@@ -960,6 +1216,7 @@ export default function Playground({
   }
 
   function update(field: "csv" | "css", value: string) {
+    if (!loaded || (requestedProjectId && !cloudReady)) return;
     dirty.current[view] = true;
     revisions.current[view] = (revisions.current[view] ?? 0) + 1;
     setStatus("idle");
@@ -980,29 +1237,27 @@ export default function Playground({
     (style: ResumeStyleSettings) => {
       const normalized = normalizeResumeStyle(style);
       setResumeStyle(normalized);
-      const scope = requestedProjectId ?? projectIds.current.resume ?? "draft";
+      const scope =
+        requestedProjectId ?? requestedGuestProjectId ?? projectIds.current.resume ?? "draft";
       setResumeModeError(
         persistResumeStyle(scope, normalized)
           ? ""
           : "Your browser could not save this editor preference.",
       );
     },
-    [requestedProjectId],
+    [requestedGuestProjectId, requestedProjectId],
   );
 
   function applyProfession(profession: string) {
     const preset = PROFESSION_PRESETS.find((item) => item.id === profession);
     if (!preset) return false;
 
+    setCandidateIndex(0);
+    onCsvChange(preset.csv);
     updateResumeStyle({
       ...resumeStyle,
       accent: preset.accentColor,
-      typography:
-        preset.defaultStyle === "modern"
-          ? "modern-sans"
-          : preset.defaultStyle === "editorial"
-            ? "editorial-pair"
-            : "minimal",
+      ...PROFESSION_STYLE_SETTINGS[preset.defaultStyle],
     });
     return true;
   }
@@ -1039,12 +1294,7 @@ export default function Playground({
     updateResumeStyle({
       ...resumeStyle,
       accent: preset.accentColor,
-      typography:
-        preset.defaultStyle === "modern"
-          ? "modern-sans"
-          : preset.defaultStyle === "editorial"
-            ? "editorial-pair"
-            : "minimal",
+      ...PROFESSION_STYLE_SETTINGS[preset.defaultStyle],
     });
     router.replace("/editor", { scroll: false });
   }, [
@@ -1145,7 +1395,18 @@ export default function Playground({
       dirty.current[view] = true;
       revisions.current[view] = (revisions.current[view] ?? 0) + 1;
       setPhoto(url);
-      const saved = userId ? true : savePhoto(url);
+      const guestProject = requestedGuestProjectId
+        ? getGuestProject(requestedGuestProjectId)
+        : null;
+      const saved = userId
+        ? true
+        : guestProject
+          ? saveGuestProject({
+              ...guestProject,
+              photo: url,
+              updatedAt: new Date().toISOString(),
+            })
+          : savePhoto(url);
       setRetryableFailure(!saved && !userId);
       setStatus(userId ? "idle" : saved ? "saved" : "failed");
     } catch {
@@ -1160,7 +1421,16 @@ export default function Playground({
     dirty.current[view] = true;
     revisions.current[view] = (revisions.current[view] ?? 0) + 1;
     setPhoto("");
-    const saved = userId ? true : savePhoto("");
+    const guestProject = requestedGuestProjectId ? getGuestProject(requestedGuestProjectId) : null;
+    const saved = userId
+      ? true
+      : guestProject
+        ? saveGuestProject({
+            ...guestProject,
+            photo: "",
+            updatedAt: new Date().toISOString(),
+          })
+        : savePhoto("");
     setRetryableFailure(!saved && !userId);
     setStatus(userId ? "idle" : saved ? "saved" : "failed");
   }
@@ -1186,6 +1456,16 @@ export default function Playground({
                 );
 
   const simpleResumeMode = view === "resume" && resumeMode === "simple";
+  const guestResumeMode =
+    simpleResumeMode && (forceGuestMode || (guestSession.resolved && !userId && !userLoading));
+  const guestHeaderPending = !guestSession.resolved && !guestQueryMode;
+  const guestResumeRole = parsedResume?.data?.profile.title?.trim();
+  const guestResumePreset = PROFESSION_PRESETS.find(
+    (preset) => preset.title.toLocaleLowerCase() === guestResumeRole?.toLocaleLowerCase(),
+  );
+  const guestProjectTitle = guestResumeRole
+    ? `${guestResumePreset?.label ?? guestResumeRole.toLocaleLowerCase().replace(/\b[a-z]/g, (letter) => letter.toLocaleUpperCase())} Resume`
+    : "Software Engineer Resume";
   const simplePreviewPageWidth =
     resumeStyle.paperSize === "A4"
       ? resumeStyle.orientation === "landscape"
@@ -1202,10 +1482,9 @@ export default function Playground({
       : resumeStyle.orientation === "landscape"
         ? 816
         : 1056;
+  const simplePreviewPageCount = 1;
   const simplePreviewWidthScale =
-    simplePreviewBounds.width > 0
-      ? Math.min(1, simplePreviewBounds.width / simplePreviewPageWidth)
-      : 1;
+    simplePreviewBounds.width > 0 ? simplePreviewBounds.width / simplePreviewPageWidth : 1;
   const simplePreviewScale = (simplePreviewWidthScale * simplePreviewZoom) / 100;
   const simplePreviewFitPageZoom =
     simplePreviewBounds.width > 0 && simplePreviewBounds.height > 0
@@ -1224,10 +1503,6 @@ export default function Playground({
           ),
         )
       : 100;
-  const simplePreviewPageCount = Math.max(
-    1,
-    Math.ceil(simplePreviewHeight / simplePreviewPageHeight),
-  );
   const activeBuilderSection = resumeMode === "advanced" ? "advanced" : builderSection;
   const activeBuilderContent = resumeBuilderCopy[activeBuilderSection];
   const simplePreviewDocument = useMemo(() => buildResumePreviewDocument(""), []);
@@ -1236,35 +1511,22 @@ export default function Playground({
     [resumeCsv, photo, resumeLayout, resumeFallbackPhoto],
   );
   const simplePreviewUpdate = useMemo(
-    () => ({ html: simplePreviewHtml, css: resumePreviewCss, layout: resumeLayout }),
-    [simplePreviewHtml, resumeLayout, resumePreviewCss],
+    () => ({
+      html: simplePreviewHtml,
+      css: resumePreviewCss,
+      layout: resumeLayout,
+      fitToPage: true,
+      pageWidth: simplePreviewPageWidth,
+      pageHeight: simplePreviewPageHeight,
+    }),
+    [
+      simplePreviewHtml,
+      resumeLayout,
+      resumePreviewCss,
+      simplePreviewPageWidth,
+      simplePreviewPageHeight,
+    ],
   );
-
-  useEffect(() => {
-    if (!simpleResumeMode) return;
-
-    function onPreviewMessage(event: MessageEvent) {
-      const frame = previewFrameRef.current;
-      const message = event.data as { type?: unknown; height?: unknown } | null;
-      if (
-        !frame ||
-        event.source !== frame.contentWindow ||
-        !message ||
-        message.type !== "vizify:resume-preview-height" ||
-        typeof message.height !== "number" ||
-        !Number.isFinite(message.height) ||
-        message.height <= 0 ||
-        message.height > 10000
-      ) {
-        return;
-      }
-
-      setSimplePreviewHeight(Math.ceil(message.height));
-    }
-
-    window.addEventListener("message", onPreviewMessage);
-    return () => window.removeEventListener("message", onPreviewMessage);
-  }, [simpleResumeMode]);
 
   useLayoutEffect(() => {
     if (!simpleResumeMode || !loaded) return;
@@ -1290,6 +1552,30 @@ export default function Playground({
       window.removeEventListener("resize", updateBounds);
     };
   }, [loaded, simpleMobilePreview, simpleResumeMode]);
+
+  useLayoutEffect(() => {
+    if (!simpleResumeMode) return;
+
+    function handlePreviewReady(event: MessageEvent) {
+      if (
+        event.source !== previewFrameRef.current?.contentWindow ||
+        event.data?.type !== "vizify:resume-preview-ready"
+      ) {
+        return;
+      }
+
+      previewFrameRef.current?.contentWindow?.postMessage(
+        {
+          type: "vizify:resume-preview",
+          ...simplePreviewUpdate,
+        },
+        "*",
+      );
+    }
+
+    window.addEventListener("message", handlePreviewReady);
+    return () => window.removeEventListener("message", handlePreviewReady);
+  }, [simplePreviewUpdate, simpleResumeMode]);
 
   useLayoutEffect(() => {
     if (simpleResumeMode) {
@@ -1329,9 +1615,78 @@ export default function Playground({
       await cloudSave(view, csv, css, themeId ?? null, photoRef.current);
       return;
     }
+    if (requestedGuestProjectId && view === "resume") {
+      const project = getGuestProject(requestedGuestProjectId);
+      const saved =
+        project &&
+        saveGuestProject({
+          ...project,
+          csv,
+          css,
+          themeId: themeId ?? null,
+          photo: photoRef.current,
+          updatedAt: new Date().toISOString(),
+        });
+      setRetryableFailure(false);
+      setStatus(saved ? "saved" : "failed");
+      return;
+    }
     const saved = persist(view, csv, css, themeId ?? "") && (view !== "resume" || savePhoto(photo));
     setRetryableFailure(!saved);
     setStatus(saved ? "saved" : "failed");
+  }
+
+  function startGuestProject() {
+    let activeProject = requestedGuestProjectId
+      ? getGuestProject(requestedGuestProjectId)
+      : listGuestProjects().find((project) => project.id === getActiveGuestProjectId());
+    const currentResume = dataRef.current.resume;
+
+    if (activeProject) {
+      activeProject = {
+        ...activeProject,
+        csv: currentResume.csv,
+        css: currentResume.css,
+        themeId: themeIdRef.current,
+        photo: photoRef.current,
+        updatedAt: new Date().toISOString(),
+      };
+      if (!saveGuestProject(activeProject)) {
+        setStatus("failed");
+        return;
+      }
+    } else {
+      activeProject = createGuestProject({
+        name:
+          projectNameRef.current === "Untitled project" ? "Resume Draft" : projectNameRef.current,
+        csv: currentResume.csv,
+        css: currentResume.css,
+        themeId: themeIdRef.current,
+        photo: photoRef.current,
+      });
+      if (!activeProject) {
+        router.push("/sign-in?next=%2Fdashboard&intent=new-project");
+        return;
+      }
+    }
+
+    if (listGuestProjects().length >= GUEST_PROJECT_LIMIT) {
+      router.push("/sign-in?next=%2Fdashboard&intent=new-project");
+      return;
+    }
+
+    const copy = createGuestProject({
+      name: `Copy of ${activeProject.name}`.slice(0, 100),
+      csv: currentResume.csv,
+      css: currentResume.css,
+      themeId: themeIdRef.current,
+      photo: photoRef.current,
+    });
+    if (!copy) {
+      router.push("/sign-in?next=%2Fdashboard&intent=new-project");
+      return;
+    }
+    router.push(`/editor?guestProject=${encodeURIComponent(copy.id)}`);
   }
 
   async function overwriteConflict() {
@@ -1394,31 +1749,16 @@ export default function Playground({
     }
   }
 
-  if (!loaded) {
+  if (requestedProjectId && !user && !userLoading) {
     return (
-      <main className="grid min-h-screen place-items-center text-ink3">Loading workspace…</main>
-    );
-  }
-  if (projectId && userLoading) {
-    return <main className="grid min-h-screen place-items-center text-ink3">Loading account…</main>;
-  }
-  if (projectId && !user) {
-    const next = `/editor/${encodeURIComponent(projectId)}`;
-    return (
-      <main className="grid min-h-screen place-items-center bg-sunken p-[24px]">
-        <section className="w-full max-w-[440px] rounded-[16px] border border-line bg-surface p-[32px] text-center shadow-sm">
-          <h1 className="text-[24px] font-bold text-ink">Sign in to edit this project</h1>
-          <Link
-            href={`/sign-in?next=${encodeURIComponent(next)}`}
-            className={`${buttonClass("primary")} mt-[24px]`}
-          >
-            Sign in
-          </Link>
-        </section>
+      <main aria-busy="true" aria-label="Opening sign-in" className="min-h-dvh bg-[#ffffff]">
+        <div className="sr-only" role="status">
+          Opening sign-in
+        </div>
       </main>
     );
   }
-  if (projectId && projectLoadError) {
+  if (requestedProjectId && projectLoadError) {
     return (
       <main className="grid min-h-screen place-items-center bg-sunken p-[24px]">
         <section className="w-full max-w-[520px] rounded-[16px] border border-line bg-surface p-[32px] text-center shadow-sm">
@@ -1426,72 +1766,141 @@ export default function Playground({
           <p role="alert" className="mt-[12px] text-[14px] text-red-700">
             {projectLoadError}
           </p>
-          <Link href="/dashboard" className={`${buttonClass("primary")} mt-[24px]`}>
-            Back to My Resumes
-          </Link>
+          <div className="mt-[24px] grid gap-[12px]">
+            <Button
+              className="w-full"
+              onClick={() => {
+                setProjectLoadError("");
+                setProjectLoadAttempt((attempt) => attempt + 1);
+              }}
+            >
+              Try again
+            </Button>
+            <Link href="/dashboard" className={`${buttonClass("outline")} w-full`}>
+              Back to My Resumes
+            </Link>
+          </div>
         </section>
       </main>
     );
   }
-  if (projectId && !cloudReady) {
-    return <main className="grid min-h-screen place-items-center text-ink3">Loading resume…</main>;
-  }
-  if (!requestedProjectId && userLoading) {
+  if (requestedProjectId && projectPending) {
     return (
-      <main className="grid min-h-screen place-items-center text-ink3">Loading workspace…</main>
-    );
-  }
-  if (!requestedProjectId && userId && !cloudReady) {
-    return (
-      <main className="grid min-h-screen place-items-center text-ink3">
-        Loading your latest resume…
+      <main aria-busy="true" className="min-h-dvh bg-[#f6f6f6]">
+        <div className="sr-only" role="status">
+          Loading resume
+        </div>
+        <header className="h-[58px] bg-[#0D0D0D]" aria-hidden="true" />
+        <div className="mx-auto grid max-w-[1406px] gap-4 p-4 sm:p-8 lg:grid-cols-[minmax(280px,440px)_1fr]">
+          <div
+            className="h-[70vh] animate-pulse rounded-xl border border-[#e2e2e2] bg-white"
+            aria-hidden="true"
+          />
+          <div className="h-[70vh] animate-pulse rounded-xl bg-[#e7e9e2]" aria-hidden="true" />
+        </div>
       </main>
     );
   }
-
   return (
     <div
+      aria-busy={!loaded || projectPending || !guestSession.resolved}
+      inert={!loaded || projectPending || !guestSession.resolved}
       className={
         simpleResumeMode
-          ? "flex min-h-dvh flex-col bg-[#f1efe7]"
-          : "flex h-dvh flex-col overflow-hidden bg-[#f1efe7]"
+          ? "flex min-h-dvh flex-col overflow-x-clip bg-[#f6f6f6]"
+          : "flex h-dvh flex-col overflow-hidden bg-[#f6f6f6]"
       }
     >
-      <header className="sticky top-0 z-40 flex min-h-[64px] shrink-0 items-center bg-[#172820] px-4 text-white shadow-sm sm:px-8 lg:px-6">
-        <div className="mx-auto flex w-full max-w-[1406px] flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
-          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+      <header
+        aria-hidden={guestHeaderPending}
+        className="sticky top-0 z-40 flex min-h-[58px] shrink-0 items-center bg-[#0D0D0D] px-4 text-white shadow-sm sm:px-8 lg:px-6"
+      >
+        <div
+          className={`resume-fluid-shell mx-auto flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2 ${
+            guestHeaderPending ? "invisible" : ""
+          }`}
+        >
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:gap-3">
             <Link href="/" aria-label="Vizify home" className="shrink-0 rounded-md">
               <Logo onDark />
             </Link>
-            <span aria-hidden="true" className="text-white/45">
-              {simpleResumeMode ? "›" : "/"}
+            <span aria-hidden="true" className="hidden text-white/45 sm:inline">
+              ›
             </span>
             {projectId ? (
               <Link
                 href="/dashboard"
                 onClick={(event) => void leaveEditor(event)}
-                className="shrink-0 text-[13px] font-medium text-white/75 hover:text-white"
+                className="flex shrink-0 items-center gap-[6px] text-[13px] font-medium text-white/75 hover:text-white"
               >
-                My resumes
+                <svg
+                  viewBox="0 0 16 16"
+                  className="size-[14px]"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  aria-hidden="true"
+                >
+                  <path d="M1.75 4.25h4l1.5 1.5h7v6.5h-12.5z" />
+                </svg>
+                My projects
+                {projectCount !== null && <span className="text-white/55">({projectCount})</span>}
               </Link>
             ) : userId ? (
-              <button
-                type="button"
-                onClick={() => setProjectManagerOpen(true)}
-                className="shrink-0 text-[13px] font-medium text-white/75 hover:text-white"
+              <Link
+                href="/dashboard"
+                onClick={(event) => void leaveEditor(event)}
+                className="flex shrink-0 items-center gap-[6px] text-[13px] font-medium text-white/75 hover:text-white"
               >
-                My resumes
-              </button>
+                <svg
+                  viewBox="0 0 16 16"
+                  className="size-[14px]"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  aria-hidden="true"
+                >
+                  <path d="M1.75 4.25h4l1.5 1.5h7v6.5h-12.5z" />
+                </svg>
+                My projects
+                {projectCount !== null && <span className="text-white/55">({projectCount})</span>}
+              </Link>
             ) : (
               <Link
-                href="/sign-in?next=%2Fdashboard"
-                className="shrink-0 text-[13px] font-medium text-white/75 hover:text-white"
+                href={guestResumeMode ? "/sign-in?next=%2Fdashboard" : "/dashboard"}
+                className="flex shrink-0 items-center gap-[6px] text-[13px] font-medium text-white/75 hover:text-white"
               >
-                My resumes
+                {guestResumeMode && (
+                  <svg
+                    viewBox="0 0 16 16"
+                    className="mr-1 inline size-3.5 align-[-2px]"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    aria-hidden="true"
+                  >
+                    <rect x="3.25" y="7" width="9.5" height="7" rx="1.5" />
+                    <path d="M5.25 7V5a2.75 2.75 0 0 1 5.5 0v2" />
+                  </svg>
+                )}
+                {!guestResumeMode && (
+                  <svg
+                    viewBox="0 0 16 16"
+                    className="size-[14px]"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                    aria-hidden="true"
+                  >
+                    <path d="M1.75 4.25h4l1.5 1.5h7v6.5h-12.5z" />
+                  </svg>
+                )}
+                My projects
+                {projectCount !== null && <span className="text-white/55">({projectCount})</span>}
               </Link>
             )}
-            <span aria-hidden="true" className="text-white/45">
-              /
+            <span aria-hidden="true" className="hidden text-white/45 sm:inline">
+              ›
             </span>
             {projectId ? (
               <input
@@ -1508,11 +1917,15 @@ export default function Playground({
                 }}
                 disabled={!cloudReady || renaming}
                 maxLength={100}
-                className="min-w-0 max-w-[220px] border-b border-transparent bg-transparent px-1 text-[14px] font-semibold text-white outline-none placeholder:text-white/60 focus:border-white/70"
+                className="min-w-0 max-w-[360px] basis-full border-b border-transparent bg-transparent px-1 text-[14px] font-semibold text-white outline-none placeholder:text-white/60 focus:border-white/70 sm:basis-auto"
               />
             ) : (
-              <span className="truncate text-[14px] font-semibold">
-                {view === "resume" ? parsedResume?.data?.profile.title || "Resume" : view}
+              <span className="hidden min-w-0 basis-full truncate text-[14px] font-semibold sm:block sm:basis-auto">
+                {guestResumeMode
+                  ? guestProjectTitle
+                  : view === "resume"
+                    ? parsedResume?.data?.profile.title || "Resume"
+                    : view}
               </span>
             )}
             <ViewSwitch value={view} onChange={changeView} />
@@ -1520,7 +1933,7 @@ export default function Playground({
               <SaveStatus
                 state={status}
                 retryable={retryableFailure}
-                savedLabel={projectId ? "✓ Saved" : "✓ Saved locally"}
+                savedLabel={projectId ? "✓ Synced" : "☁ Saved locally"}
                 dark
                 onRetry={() => (status === "conflict" ? setConflictOpen(true) : void retrySave())}
               />
@@ -1528,21 +1941,75 @@ export default function Playground({
           </div>
 
           <input ref={fileInput} type="file" accept={CSV_ACCEPT} hidden onChange={onUpload} />
-          <div className="flex w-full shrink-0 items-center justify-end gap-1 overflow-x-auto sm:w-auto sm:gap-2">
-            {simpleResumeMode && (
+          <div className="flex w-full min-w-0 flex-wrap items-center justify-start gap-1 overflow-visible sm:justify-end sm:gap-2 lg:w-auto">
+            {guestResumeMode && status === "saved" ? (
+              <Link
+                href={`/sign-in?next=${encodeURIComponent(requestedGuestProjectId || guestResumeMode ? "/dashboard" : requestedProjectId ? `/editor/${encodeURIComponent(requestedProjectId)}` : "/editor")}`}
+                aria-label="Saved locally. Sign in to save."
+                className="inline-flex h-8 shrink-0 items-center gap-[6px] rounded-[9px] px-3 text-[12px] font-medium text-white/85 transition-colors hover:bg-[#242424] focus-visible:bg-[#242424] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60"
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  className="size-[14px] shrink-0"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  aria-hidden="true"
+                >
+                  <path d="M13.25 10.8H4.4a3.1 3.1 0 1 1 .42-6.17A4.1 4.1 0 0 1 12.75 6a2.45 2.45 0 0 1 .5 4.8Z" />
+                </svg>
+                <span role="status" aria-live="polite">
+                  Saved locally
+                </span>
+                <span aria-hidden="true" className="text-white/50">
+                  ·
+                </span>
+                <span>Sign in to save</span>
+              </Link>
+            ) : simpleResumeMode ? (
               <SaveStatus
                 state={status}
                 retryable={retryableFailure}
-                savedLabel={projectId ? "✓ Saved" : "✓ Saved locally"}
+                savedLabel={
+                  guestResumeMode ? "☁ Saved locally" : projectId ? "✓ Synced" : "✓ Saved locally"
+                }
                 dark
                 onRetry={() => (status === "conflict" ? setConflictOpen(true) : void retrySave())}
               />
+            ) : null}
+            {!userId && !(guestResumeMode && status === "saved") && (
+              <Link
+                href={`/sign-in?next=${encodeURIComponent(requestedGuestProjectId || guestResumeMode ? "/dashboard" : requestedProjectId ? `/editor/${encodeURIComponent(requestedProjectId)}` : "/editor")}`}
+                className="hidden h-9 shrink-0 items-center rounded-md border border-[#276ef1]/50 px-3 text-[13px] font-medium text-[#276ef1] transition-colors hover:bg-[#276ef1]/10 sm:inline-flex"
+              >
+                Sign in to save
+              </Link>
+            )}
+            {guestResumeMode && (
+              <button
+                type="button"
+                onClick={startGuestProject}
+                className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-[8px] border border-white/15 bg-white/[0.08] px-3 text-[13px] font-medium text-white transition-colors hover:bg-white/[0.14]"
+              >
+                <span aria-hidden="true">＋</span>
+                New project
+              </button>
+            )}
+            {userId && (
+              <Link
+                href="/dashboard?newProject=1"
+                onClick={(event) => void leaveEditor(event, "/dashboard?newProject=1")}
+                className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[8px] border border-white/15 bg-white/[0.08] px-3 text-[13px] font-medium text-white transition-colors hover:bg-white/[0.14]"
+              >
+                <span aria-hidden="true">＋</span>
+                New project
+              </Link>
             )}
             {view === "resume" && (
               <button
                 type="button"
                 onClick={() => setPreviewOpen(true)}
-                className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[8px] border border-white/15 px-3 text-[13px] font-medium text-white/90 transition-colors hover:bg-white/10 hover:text-white"
+                className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-[8px] border border-white/15 px-3 text-[13px] font-medium text-white/90 transition-colors hover:bg-white/10 hover:text-white"
               >
                 <span aria-hidden="true">◉</span>
                 Preview
@@ -1553,14 +2020,18 @@ export default function Playground({
               onClick={() =>
                 download(staticDoc(), "text/html;charset=utf-8", `vizify-${view}.html`)
               }
-              className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[8px] border border-white/15 px-3 text-[13px] font-medium text-white/90 transition-colors hover:bg-white/10 hover:text-white"
+              className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-[8px] border border-white/15 px-3 text-[13px] font-medium text-white/90 transition-colors hover:bg-white/10 hover:text-white"
             >
               <span aria-hidden="true">▧</span>
               HTML
             </button>
             <Button
               variant="primary"
-              className="h-9 shrink-0 rounded-[8px] !bg-[#d8e78f] px-4 text-[13px] !text-[#172820] hover:!bg-[#c8d878]"
+              className={`h-9 shrink-0 rounded-[8px] px-4 text-[13px] ${
+                guestResumeMode
+                  ? "!bg-white !text-[#111111] hover:!bg-[#e9e9e9]"
+                  : "!bg-[#000000] !text-[#ffffff] hover:!bg-[#242424]"
+              }`}
               onClick={() =>
                 printHtml(staticDoc(), {
                   fitResumeToPage: view === "resume",
@@ -1621,11 +2092,7 @@ export default function Playground({
                       <MenuItem>
                         <button
                           type="button"
-                          onClick={() => {
-                            const saved = persist(view, csv, css, themeId ?? "");
-                            setRetryableFailure(!saved);
-                            setStatus(saved ? "saved" : "failed");
-                          }}
+                          onClick={() => void retrySave()}
                           className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-[13px] text-ink data-focus:bg-sunken"
                         >
                           <SaveIcon />
@@ -1643,12 +2110,66 @@ export default function Playground({
                     Sign in
                   </Link>
                 )}
-                {user && <AuthButton user={user} onSignOut={handleSignOut} />}
               </>
+            )}
+            {user && (
+              <AuthButton
+                user={user}
+                projectCount={projectCount ?? undefined}
+                activeResumeHref={
+                  requestedProjectId
+                    ? `/editor/${encodeURIComponent(requestedProjectId)}`
+                    : projectIds.current.resume
+                      ? `/editor/${encodeURIComponent(projectIds.current.resume)}`
+                      : "/editor"
+                }
+                onOpenProjects={() => void openAllProjects()}
+                onQuickSwitch={() => void openQuickSwitch()}
+                onSignOut={handleSignOut}
+              />
             )}
           </div>
         </div>
       </header>
+
+      {quickSwitchOpen && user && (
+        <Dashboard
+          defaultResumeCss={defaultResumeTheme?.css ?? ""}
+          defaultResumeThemeId={defaultResumeTheme?.id ?? null}
+          mode="panel"
+          activeProjectId={requestedProjectId ?? undefined}
+          onClose={() => setQuickSwitchOpen(false)}
+          onOpenProject={(id) => {
+            setQuickSwitchOpen(false);
+            router.push(`/editor/${encodeURIComponent(id)}`);
+          }}
+        />
+      )}
+
+      {guestResumeMode && guestDraftBannerVisible && (
+        <div className="flex min-h-[44px] shrink-0 items-center gap-3 border-b border-[#e2e2e2] bg-[#f6f6f6] px-4 py-2 text-[12px] text-[#545454] sm:px-8 lg:px-6">
+          <span className="size-[7px] shrink-0 rounded-full bg-[#31A66A]" aria-hidden="true" />
+          <p className="min-w-0 flex-1">
+            <span className="font-semibold text-[#000000]">Saved locally</span>
+            <span className="text-[#757575]"> · </span>
+            Edit and export free. Sign in to keep multiple role-specific versions safe.
+          </p>
+          <Link
+            href={`/sign-in?next=${encodeURIComponent(requestedProjectId ? `/editor/${encodeURIComponent(requestedProjectId)}` : "/editor")}`}
+            className="inline-flex h-[28px] shrink-0 items-center rounded-[7px] bg-black px-3 text-[12px] font-semibold text-white hover:bg-[#292929]"
+          >
+            Sign in
+          </Link>
+          <button
+            type="button"
+            aria-label="Dismiss guest draft notice"
+            onClick={() => setGuestDraftBannerVisible(false)}
+            className="grid size-7 shrink-0 place-items-center rounded text-[18px] leading-none text-[#545454] hover:bg-black/5"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {view === "resume" && resumeModeError && (
         <p role="alert" className="shrink-0 bg-red-50 px-4 py-2 text-[12px] text-red-700">
@@ -1657,15 +2178,15 @@ export default function Playground({
       )}
 
       <Dialog open={previewOpen} onClose={() => setPreviewOpen(false)} className="relative z-50">
-        <DialogPanel className="fixed inset-0 flex flex-col bg-[#f3f4ef]">
-          <header className="flex h-14 shrink-0 items-center justify-between border-b border-[#dfe3da] bg-white px-4">
-            <DialogTitle className="text-[14px] font-semibold text-[#183a2d]">
+        <DialogPanel className="fixed inset-0 flex flex-col bg-[#f6f6f6]">
+          <header className="flex h-14 shrink-0 items-center justify-between border-b border-[#e2e2e2] bg-white px-4">
+            <DialogTitle className="text-[14px] font-semibold text-[#000000]">
               Resume preview
             </DialogTitle>
             <button
               type="button"
               onClick={() => setPreviewOpen(false)}
-              className="rounded-md px-3 py-2 text-[13px] font-medium text-[#183a2d] hover:bg-[#edf1e8]"
+              className="rounded-md px-3 py-2 text-[13px] font-medium text-[#000000] hover:bg-[#f6f6f6]"
             >
               Close preview
             </button>
@@ -1701,32 +2222,81 @@ export default function Playground({
 
       {view === "resume" && (
         <section
-          className="mx-auto w-full max-w-[1406px] shrink-0 bg-[#f1efe7] px-4 pt-6 sm:px-8 lg:px-6"
+          className="resume-fluid-shell mx-auto w-full shrink-0 bg-[#f6f6f6] px-4 pt-6 sm:px-8 lg:px-6"
           aria-label="Resume builder"
         >
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-col items-start gap-3">
             <div className="min-w-0">
-              <h1 className="font-[family-name:var(--font-fraunces)] text-[32px] leading-[1.08] tracking-[-0.02em] text-[#13211A] sm:text-[40px]">
+              <h1 className="font-sans text-[32px] leading-[1.12] tracking-[-0.02em] text-black sm:text-[34px]">
                 {activeBuilderContent.title}
               </h1>
-              <p className="mt-1 text-[13.5px] text-[#5B6760] sm:text-[14.5px]">
+              <p className="mt-1 text-[13.5px] text-[#545454] sm:text-[14.5px]">
                 {activeBuilderContent.description}
               </p>
             </div>
-            <Link
-              href="/"
-              onClick={projectId ? (event) => void leaveEditor(event, "/") : undefined}
-              className="inline-flex shrink-0 items-center gap-2 text-sm font-medium text-ink3 transition-colors hover:text-ink"
-            >
-              <span aria-hidden="true">←</span>
-              <span className="hidden sm:inline">Back to landing page</span>
-              <span className="sm:hidden">Back</span>
-            </Link>
           </div>
+          {simpleResumeMode && (
+            <div
+              role="group"
+              aria-label="Resume editor view"
+              className="mt-5 grid grid-cols-2 gap-1 rounded-xl border border-[#e2e2e2] bg-[#eeeeee] p-1 min-[900px]:hidden"
+            >
+              <button
+                type="button"
+                aria-pressed={!simpleMobilePreview}
+                className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-uber-accent ${
+                  simpleMobilePreview
+                    ? "text-[#545454] hover:text-black"
+                    : "bg-white text-black shadow-sm"
+                }`}
+                onClick={() => setSimpleMobilePreview(false)}
+              >
+                <svg
+                  aria-hidden="true"
+                  className="size-4"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="m13.6 3.4 3 3L7 16l-4 1 1-4 9.6-9.6Z" />
+                  <path d="m11.9 5.1 3 3" />
+                </svg>
+                Edit Resume
+              </button>
+              <button
+                type="button"
+                aria-pressed={simpleMobilePreview}
+                className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-uber-accent ${
+                  simpleMobilePreview
+                    ? "bg-white text-black shadow-sm"
+                    : "text-[#545454] hover:text-black"
+                }`}
+                onClick={() => setSimpleMobilePreview(true)}
+              >
+                <svg
+                  aria-hidden="true"
+                  className="size-4"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M1.8 10s2.9-5.2 8.2-5.2 8.2 5.2 8.2 5.2-2.9 5.2-8.2 5.2S1.8 10 1.8 10Z" />
+                  <circle cx="10" cy="10" r="2.3" />
+                </svg>
+                Live Preview
+              </button>
+            </div>
+          )}
           <nav
             aria-label="Resume builder sections"
             role="tablist"
-            className="mt-6 flex w-fit max-w-full min-w-0 gap-1 overflow-x-auto rounded-xl border border-[#e2e0d6] bg-[#eeede5] p-1"
+            className="mt-5 flex w-fit max-w-full min-w-0 gap-1 overflow-x-auto rounded-xl border border-[#e2e2e2] bg-[#eeeeee] p-1"
           >
             {visibleResumeBuilderSections.map(({ id, label, icon }) => {
               const selected =
@@ -1743,7 +2313,7 @@ export default function Playground({
                   aria-controls="resume-builder-panel"
                   aria-selected={selected}
                   onClick={() => chooseBuilderSection(id)}
-                  className={`inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#284c3e] sm:px-4 sm:text-[13.5px] ${
+                  className={`inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#276ef1] sm:px-4 sm:text-[13.5px] ${
                     selected
                       ? "bg-white font-semibold text-ink shadow-sm"
                       : "font-medium text-ink3 hover:bg-white/70 hover:text-ink"
@@ -1773,7 +2343,7 @@ export default function Playground({
       <main
         className={
           simpleResumeMode
-            ? "flex min-h-max flex-1 flex-col gap-3 bg-[#f1efe7] px-4 pt-4 pb-5 sm:px-8 lg:px-6"
+            ? "flex min-h-max flex-1 flex-col gap-3 bg-[#f6f6f6] px-4 pt-4 pb-5 sm:px-8 lg:px-6"
             : "flex min-h-0 flex-1 flex-col gap-[8px] overflow-y-auto p-[8px] lg:flex-row lg:gap-0 lg:overflow-hidden"
         }
       >
@@ -1781,38 +2351,10 @@ export default function Playground({
         <div
           className={
             simpleResumeMode
-              ? "simple-resume-layout mx-auto grid min-h-max min-w-0 w-full max-w-[1406px] flex-1 grid-cols-1 items-start gap-4 min-[900px]:gap-6"
+              ? "simple-resume-layout resume-fluid-shell mx-auto grid min-h-max min-w-0 w-full flex-1 grid-cols-1 items-start gap-4 min-[900px]:gap-6"
               : "flex min-h-0 min-w-0 flex-1 flex-col gap-[8px] overflow-y-auto lg:flex-row lg:gap-0 lg:overflow-hidden"
           }
         >
-          {simpleResumeMode && (
-            <div
-              role="group"
-              aria-label="Resume editor view"
-              className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-white p-1 min-[900px]:hidden"
-            >
-              <button
-                type="button"
-                aria-pressed={!simpleMobilePreview}
-                className={`rounded-lg px-3 py-2 text-sm font-semibold ${
-                  simpleMobilePreview ? "text-ink3" : "bg-[#284c3e] text-white"
-                }`}
-                onClick={() => setSimpleMobilePreview(false)}
-              >
-                Edit details
-              </button>
-              <button
-                type="button"
-                aria-pressed={simpleMobilePreview}
-                className={`rounded-lg px-3 py-2 text-sm font-semibold ${
-                  simpleMobilePreview ? "bg-[#284c3e] text-white" : "text-ink3"
-                }`}
-                onClick={() => setSimpleMobilePreview(true)}
-              >
-                Live preview
-              </button>
-            </div>
-          )}
           <div
             style={{ "--sidebar-w": `${sidebarWidth}px` } as React.CSSProperties}
             id={view === "resume" ? "resume-builder-panel" : undefined}
@@ -1891,7 +2433,7 @@ export default function Playground({
                     onDataChange={(next) => setCsv(toCsv(next))}
                   />
                 ) : (
-                  <section className="m-4 rounded-xl border border-[#e1e6dc] bg-white p-5">
+                  <section className="m-4 rounded-xl border border-[#e2e2e2] bg-white p-5">
                     <h2 className="text-lg font-semibold text-ink">Sections are unavailable</h2>
                     <p role="alert" className="mt-2 text-sm text-red-700">
                       {parsedResume?.error ?? "The resume CSV could not be read."}
@@ -2008,39 +2550,39 @@ export default function Playground({
           <section
             className={`${
               simpleResumeMode
-                ? `h-[calc(100dvh-104px)] min-h-0 min-w-0 flex flex-col self-start overflow-hidden rounded-xl border border-[#e1e6dc] bg-[#edf1e8] min-[900px]:sticky min-[900px]:top-[84px] min-[900px]:order-1 ${simpleMobilePreview ? "flex" : "hidden min-[900px]:flex"}`
+                ? `h-[calc(100dvh-104px)] min-h-0 min-w-0 flex flex-col self-start overflow-hidden rounded-xl border border-[#e2e2e2] bg-[#f6f6f6] min-[900px]:sticky min-[900px]:top-[84px] min-[900px]:order-1 ${simpleMobilePreview ? "flex" : "hidden min-[900px]:flex"}`
                 : "flex min-h-[65vh] min-w-px shrink-0 flex-col overflow-clip rounded-[12px] bg-surface lg:min-h-0 lg:flex-1"
             }`}
           >
             <div
-              className={`flex shrink-0 items-center justify-between gap-2 border-b border-[#e5e2d9] bg-white px-4 ${
+              className={`flex shrink-0 border-b border-[#e2e2e2] bg-white ${
                 simpleResumeMode
-                  ? "h-10 font-mono text-[11px] text-[#526056]"
-                  : "h-[40px] bg-[#faf9f5] font-mono text-[12px] text-ink3"
+                  ? "min-h-10 flex-col items-stretch justify-center gap-1 px-3 py-1 font-mono text-[11px] text-[#545454] sm:h-10 sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:py-0"
+                  : "h-10 items-center justify-between gap-2 bg-[#ffffff] px-4 font-mono text-[12px] text-ink3"
               }`}
             >
               {simpleResumeMode ? (
                 <>
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="shrink-0 font-semibold tracking-[0.12em] text-[#425148]">
+                  <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                    <span className="shrink-0 font-semibold tracking-[0.12em] text-[#545454]">
                       LIVE PREVIEW
                     </span>
-                    <span className="truncate text-[#778078]">
+                    <span className="truncate text-[#757575]">
                       {resumeStyle.paperSize === "Letter" ? "US Letter" : "A4"} ·{" "}
                       {simplePreviewPageCount} {simplePreviewPageCount === 1 ? "page" : "pages"}
                     </span>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
                     <button
                       type="button"
                       aria-label="Zoom out"
                       disabled={simplePreviewZoom <= 50}
                       onClick={() => setSimplePreviewZoom((zoom) => Math.max(50, zoom - 10))}
-                      className="size-7 rounded text-[#59665e] hover:bg-[#f1f3ef] disabled:opacity-40"
+                      className="size-7 rounded text-[#545454] hover:bg-[#f6f6f6] disabled:opacity-40"
                     >
                       -
                     </button>
-                    <span className="min-w-10 text-center tabular-nums text-[#526056]">
+                    <span className="min-w-10 text-center tabular-nums text-[#545454]">
                       {simplePreviewZoom}%
                     </span>
                     <button
@@ -2048,18 +2590,18 @@ export default function Playground({
                       aria-label="Zoom in"
                       disabled={simplePreviewZoom >= 150}
                       onClick={() => setSimplePreviewZoom((zoom) => Math.min(150, zoom + 10))}
-                      className="size-7 rounded text-[#59665e] hover:bg-[#f1f3ef] disabled:opacity-40"
+                      className="size-7 rounded text-[#545454] hover:bg-[#f6f6f6] disabled:opacity-40"
                     >
                       +
                     </button>
                     <button
                       type="button"
                       onClick={() => setSimplePreviewZoom(simplePreviewFitPageZoom)}
-                      className="rounded-md border border-[#e1e5df] bg-white px-2.5 py-1 text-[11px] font-medium text-[#36443b] hover:bg-[#f6f7f4]"
+                      className="rounded-md border border-[#e2e2e2] bg-white px-2.5 py-1 text-[11px] font-medium text-[#3d3d3d] hover:bg-[#f6f6f6]"
                     >
                       Fit page
                     </button>
-                    <span className="ml-1 inline-flex items-center gap-1.5 text-[#526056]">
+                    <span className="ml-1 inline-flex items-center gap-1.5 text-[#545454]">
                       <span aria-hidden="true" className="size-1.5 rounded-full bg-[#1f9d55]" />
                       Live
                     </span>
@@ -2080,7 +2622,7 @@ export default function Playground({
               ref={simplePreviewCanvasRef}
               className={
                 simpleResumeMode
-                  ? "viz-scroll flex min-h-0 flex-1 justify-center overflow-auto bg-[#edf1e8] p-4"
+                  ? "viz-scroll flex min-h-0 flex-1 justify-center overflow-auto bg-[#f6f6f6] p-4"
                   : "flex min-h-0 flex-1"
               }
             >
@@ -2095,9 +2637,7 @@ export default function Playground({
                     previewFrameRef.current?.contentWindow?.postMessage(
                       {
                         type: "vizify:resume-preview",
-                        html: simplePreviewHtml,
-                        css: resumePreviewCss,
-                        layout: resumeLayout,
+                        ...simplePreviewUpdate,
                       },
                       "*",
                     );
@@ -2112,7 +2652,7 @@ export default function Playground({
                   simpleResumeMode
                     ? {
                         width: `${simplePreviewPageWidth}px`,
-                        height: `${simplePreviewHeight}px`,
+                        height: `${simplePreviewPageHeight}px`,
                         zoom: simplePreviewScale,
                         transformOrigin: "top center",
                       }
@@ -2123,27 +2663,6 @@ export default function Playground({
           </section>
         </div>
       </main>
-      {projectManagerOpen && (
-        <Dashboard
-          mode="panel"
-          defaultResumeCsv={DEFAULT_RESUME_CSV}
-          defaultResumeCss={
-            resumeThemes.find((resumeTheme) => resumeTheme.id === "resume-classic")?.css ??
-            resumeThemes[0]?.css ??
-            ""
-          }
-          defaultResumeThemeId={
-            resumeThemes.find((resumeTheme) => resumeTheme.id === "resume-classic")?.id ??
-            resumeThemes[0]?.id ??
-            null
-          }
-          onClose={() => setProjectManagerOpen(false)}
-          onOpenProject={(id) => {
-            setProjectManagerOpen(false);
-            router.push(`/editor/${encodeURIComponent(id)}`);
-          }}
-        />
-      )}
       {!simpleResumeMode && <LegalFooter />}
     </div>
   );

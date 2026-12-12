@@ -542,6 +542,250 @@ export const DEFAULT_RESUME_STYLE: NormalizedResumeStyleSettings = {
   customCss: "",
 };
 
+const RESUME_STYLE_LAYOUTS: Partial<Record<ResumeTypography, string>> = {
+  minimal: `
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-head {
+  display: block;
+  padding-top: 32px !important;
+  padding-bottom: 14px !important;
+  padding-left: 32px !important;
+  padding-right: 32px !important;
+  border: 0 !important;
+  border-bottom: 1px solid #dce1e7 !important;
+  text-align: left;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-id {
+  text-align: left;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-head h1 {
+  font-size: 30px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0;
+  text-transform: none !important;
+  color: #1f2933 !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-title {
+  color: #1f2933 !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-role {
+  margin-top: 5px !important;
+  font-size: 10px !important;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent) !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-head .r-contact {
+  display: grid !important;
+  grid-template-columns: repeat(2, max-content) !important;
+  justify-content: flex-start !important;
+  gap: 4px 6px !important;
+  margin: 10px 0 0 !important;
+  font-size: 10px !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-contact li {
+  gap: 0;
+  white-space: nowrap;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-contact li + li::before {
+  margin: 0 6px;
+  color: #8b95a1;
+  content: "·";
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-contact li:nth-child(3)::before {
+  content: none;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-contact svg {
+  display: none !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-head::after {
+  display: none !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-body {
+  padding-top: 8px !important;
+  padding-left: 32px !important;
+  padding-right: 32px !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-sec {
+  display: block !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  column-gap: 0 !important;
+  margin-top: 20px !important;
+  padding-top: 0 !important;
+  border-top: 0 !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-sec > :not(h2) {
+  grid-column: auto !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-sec h2 {
+  margin-bottom: 8px;
+  padding: 0;
+  border: 0;
+  color: var(--accent) !important;
+  font-size: 10px !important;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-skills {
+  display: flex !important;
+  flex-wrap: wrap;
+  column-gap: 0;
+  columns: unset !important;
+  padding: 0;
+  list-style: none;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-skills li {
+  display: inline !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  list-style: none !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-skills li + li::before {
+  color: #8b95a1;
+  content: " / ";
+  white-space: pre;
+}
+`,
+  "editorial-pair": `
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-head {
+  display: block;
+  padding-top: 36px !important;
+  padding-bottom: 0 !important;
+  padding-left: 32px !important;
+  padding-right: 32px !important;
+  border: 0 !important;
+  text-align: center !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-id {
+  text-align: center;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-head h1 {
+  font-size: 32px !important;
+  font-weight: 500 !important;
+  letter-spacing: -0.02em;
+  text-transform: none !important;
+  color: #1f2933 !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-title {
+  color: #1f2933 !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-role {
+  margin-top: 6px !important;
+  font-size: 10px !important;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-head .r-contact {
+  justify-content: center !important;
+  gap: 6px 16px !important;
+  margin: 14px 0 0 !important;
+  font-size: 10px !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-head::after {
+  display: block !important;
+  height: 1px;
+  margin-top: 18px;
+  background: #dce1e7;
+  content: "";
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-body {
+  padding-top: 8px !important;
+  padding-left: 32px !important;
+  padding-right: 32px !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-sec {
+  display: block !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  column-gap: 0 !important;
+  margin-top: 20px !important;
+  padding-top: 14px !important;
+  border-top: 1px solid #e3e7ec !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-sec > :not(h2) {
+  grid-column: auto !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-sec h2 {
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #dce1e7;
+  font-size: 10px !important;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+`,
+  "modern-sans": `
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+  column-gap: 20px;
+  align-items: start;
+  padding-top: 30px !important;
+  padding-bottom: 14px !important;
+  padding-left: 32px !important;
+  padding-right: 32px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--accent) !important;
+  text-align: left;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-id {
+  grid-column: 1;
+  grid-row: 1;
+  text-align: left;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-head h1 {
+  font-size: 28px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.03em;
+  text-transform: none !important;
+  color: #1f2933 !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-title {
+  color: #1f2933 !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-role {
+  margin-top: 4px !important;
+  font-size: 10px !important;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-head .r-contact {
+  grid-column: 2;
+  grid-row: 1;
+  justify-content: flex-end !important;
+  gap: 6px 12px !important;
+  margin: 0 !important;
+  font-size: 10px !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-head::after {
+  display: none !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-body {
+  padding-top: 4px !important;
+  padding-left: 32px !important;
+  padding-right: 32px !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-sec {
+  display: block !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  column-gap: 0 !important;
+  margin-top: 15px !important;
+  padding-top: 10px !important;
+  border-top: 1px solid #dbe3eb !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-sec > :not(h2) {
+  grid-column: auto !important;
+}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-sec h2 {
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #dbe3eb;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+`,
+};
+
 const ACCENT_PATTERN = /^#[\da-f]{6}$/i;
 const LEGACY_ACCENT_COLORS: Record<string, string> = {
   "#284c3e": "#1d2733",
@@ -766,6 +1010,7 @@ export function applyResumeStyle(css: string, value: ResumeStyleSettings): strin
 ${columnCss}
 ${sectionOrderCss}
 ${hiddenSectionCss}
+${RESUME_STYLE_LAYOUTS[style.typography] ?? ""}
 .resume .r-sec,
 .resume .r-entry {
   break-inside: ${style.keepSectionsTogether ? "avoid-page" : "auto"};

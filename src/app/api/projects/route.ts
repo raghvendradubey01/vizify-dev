@@ -2,9 +2,9 @@ import { createClient } from "@/lib/supabase/server";
 import { currentUser } from "@/lib/session";
 import { canUseTheme } from "@/lib/plans";
 import { ProjectInput, toApi } from "@/lib/projects";
-import { cssKey, csvKey, putCss, putCsv } from "@/lib/s3";
+import { cssKey, csvKey, photoKey, putCss, putCsv, putPhoto } from "@/lib/s3";
 
-const COLS = "id,name,view,theme_id,updated_at";
+const COLS = "id,name,view,csv,theme_id,updated_at";
 
 export async function GET(req: Request) {
   const user = await currentUser();
@@ -41,6 +41,13 @@ export async function POST(req: Request) {
 
   if (!canUseTheme(user.plan, input.themeId))
     return Response.json({ error: "Premium theme" }, { status: 403 });
+  if (
+    input.photo !== undefined &&
+    input.photo !== "" &&
+    !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(input.photo)
+  ) {
+    return Response.json({ error: "Invalid photo" }, { status: 400 });
+  }
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -61,8 +68,14 @@ export async function POST(req: Request) {
   if (error) return Response.json({ error: "Failed" }, { status: 500 });
   const key = csvKey(user.id, data.id);
   try {
-    const etag = await putCsv(key, input.csv);
-    await putCss(cssKey(key), input.css);
+    const csvUpload = putCsv(key, input.csv);
+    const uploads = [putCss(cssKey(key), input.css)];
+    if (input.photo) {
+      const base64 = input.photo.slice("data:image/jpeg;base64,".length);
+      uploads.push(putPhoto(photoKey(key), Buffer.from(base64, "base64")));
+    }
+    await Promise.all(uploads);
+    const etag = await csvUpload;
     const { data: saved, error: syncError } = await supabase
       .from("projects")
       .update({

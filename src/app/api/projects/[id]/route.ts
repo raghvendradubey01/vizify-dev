@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { currentUser } from "@/lib/session";
 import { canUseTheme } from "@/lib/plans";
 import { ProjectPatch, toApi } from "@/lib/projects";
-import { cssKey, csvKey, getCsv, getCss, getPhoto, headCsv, photoKey } from "@/lib/s3";
+import { ProjectReadError, readProjectForUser } from "@/lib/project-server";
 
 type Ctx = { params: Promise<{ id: string }> };
 const COLS = "id,name,view,csv,css,theme_id,updated_at";
@@ -14,38 +14,14 @@ export async function GET(_: Request, { params }: Ctx) {
   if (!user) return unauthorized();
   const { id } = await params;
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("projects")
-    .select(`${COLS},s3_key,s3_etag`)
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .is("deleted_at", null)
-    .maybeSingle();
-  if (error) {
-    console.error("project: lookup failed", error);
-    return Response.json({ error: "Could not load project" }, { status: 500 });
-  }
-  if (!data) return notFound();
-
-  const key = data.s3_key ?? csvKey(user.id, id);
   try {
-    const remoteEtag = await headCsv(key);
-    const [remoteCsv, remoteCss, photo] = await Promise.all([
-      remoteEtag ? getCsv(key) : Promise.resolve(null),
-      getCss(cssKey(key)),
-      getPhoto(photoKey(key)),
-    ]);
-    return Response.json({
-      ...toApi(data),
-      csv: remoteCsv?.text ?? data.csv,
-      css: remoteCss ?? data.css,
-      photo,
-      etag: remoteCsv?.etag ?? data.s3_etag,
-    });
-  } catch (e) {
-    console.error("project: S3 load failed", e);
-    return Response.json({ error: "Could not load project files" }, { status: 502 });
+    const project = await readProjectForUser(user.id, id);
+    return project ? Response.json(project) : notFound();
+  } catch (error) {
+    if (error instanceof ProjectReadError) {
+      return Response.json({ error: error.message }, { status: error.status });
+    }
+    throw error;
   }
 }
 

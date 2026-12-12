@@ -5,6 +5,7 @@ import {
   RESUME_FONT_CATEGORIES,
   RESUME_TYPOGRAPHY_PRESETS,
 } from "@/lib/resume/typography";
+import { DEFAULT_RESUME_THEME_ID } from "@/lib/resume/resume";
 import { fieldClass, labelClass } from "./fieldStyles";
 
 const accentColors = [
@@ -31,6 +32,8 @@ export default function StyleSection({
   customCss,
   themes,
   mode = "all",
+  previewName = "Alex Morgan",
+  previewTitle = "SOFTWARE ENGINEER",
 }: {
   style: NormalizedResumeStyleSettings;
   onStyleChange: (style: NormalizedResumeStyleSettings) => void;
@@ -40,6 +43,8 @@ export default function StyleSection({
   customCss: boolean;
   themes: Array<{ id: string; name: string; hint?: string }>;
   mode?: "all" | "design" | "layout";
+  previewName?: string;
+  previewTitle?: string;
 }) {
   const accentName =
     accentColors.find(({ color }) => color === style.accent)?.name ??
@@ -112,8 +117,8 @@ export default function StyleSection({
                   }
                   className={`rounded-xl border p-4 text-left transition-colors ${
                     style.columns === id
-                      ? "border-[#284c3e] bg-[#eef2eb]"
-                      : "border-line bg-white hover:border-[#284c3e]"
+                      ? "border-[#276ef1] bg-[#eff3fe]"
+                      : "border-line bg-white hover:border-[#276ef1]"
                   }`}
                 >
                   <span
@@ -144,7 +149,7 @@ export default function StyleSection({
                   <span className="flex items-center gap-2 text-sm font-semibold text-ink">
                     {label}
                     {style.columns === id && (
-                      <span aria-label="Selected" className="text-[#284c3e]">
+                      <span aria-label="Selected" className="text-[#276ef1]">
                         ✓
                       </span>
                     )}
@@ -205,7 +210,7 @@ export default function StyleSection({
                 })
               }
               className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
-                style.keepSectionsTogether ? "bg-[#284c3e]" : "bg-[#d6d8d1]"
+                style.keepSectionsTogether ? "bg-[#276ef1]" : "bg-[#cbcbcb]"
               }`}
             >
               <span
@@ -241,26 +246,34 @@ export default function StyleSection({
                     }}
                     className={`min-w-0 rounded-lg border p-2 text-left transition-colors ${
                       themeId === item.id
-                        ? "border-[#284c3e] bg-[#eef2eb] text-ink"
-                        : "border-line bg-[#f8f9f6] text-ink hover:border-[#284c3e]"
+                        ? "border-[#276ef1] bg-[#eff3fe] text-ink"
+                        : "border-line bg-[#f6f6f6] text-ink hover:border-[#276ef1]"
                     }`}
                   >
                     <span
                       aria-hidden="true"
-                      className="mx-auto flex h-[68px] w-full flex-col rounded-[3px] border border-line/80 bg-white p-[7px] shadow-sm"
+                      className={`mx-auto flex h-[92px] w-full flex-col rounded-[5px] border border-line/80 bg-white p-[10px] shadow-sm ${
+                        item.id === "resume-margin" || item.id === "resume-plain"
+                          ? "items-center text-center"
+                          : "items-start"
+                      }`}
                     >
                       <span
-                        className={`h-[4px] w-3/4 ${item.id === "resume-classic" ? "mx-auto" : ""}`}
+                        className="max-w-full truncate text-[10px] font-semibold leading-none text-ink"
+                        style={{ fontFamily: style.headingFont || "Georgia" }}
+                      >
+                        {previewName || "Alex Morgan"}
+                      </span>
+                      <span className="mt-[3px] max-w-full truncate text-[5px] font-medium uppercase tracking-[0.08em] text-ink/55">
+                        {previewTitle || "SOFTWARE ENGINEER"}
+                      </span>
+                      <span
+                        className="mt-[6px] h-[3px] w-4/5 rounded-full"
                         style={{ backgroundColor: style.accent }}
                       />
-                      <span
-                        className={`mt-[5px] h-[2px] w-1/2 bg-ink/70 ${item.id === "resume-classic" ? "mx-auto" : ""}`}
-                      />
-                      <span className="mt-[7px] h-px w-full bg-line" />
-                      <span className="mt-[5px] h-[3px] w-2/5 bg-ink/50" />
-                      <span className="mt-[4px] h-px w-full bg-line" />
-                      <span className="mt-[5px] h-[3px] w-1/3 bg-ink/50" />
-                      <span className="mt-[4px] h-px w-4/5 bg-line" />
+                      <span className="mt-[7px] h-[3px] w-full rounded-full bg-[#dfe4e7]" />
+                      <span className="mt-[5px] h-[3px] w-[76%] rounded-full bg-[#dfe4e7]" />
+                      <span className="mt-[5px] h-[3px] w-[58%] rounded-full bg-[#dfe4e7]" />
                     </span>
                     <span className="mt-2 flex items-center justify-between gap-1 text-xs font-semibold">
                       <span className="truncate">{item.name}</span>
@@ -289,7 +302,7 @@ export default function StyleSection({
                       onClick={() => onStyleChange({ ...style, accent: color })}
                       className={`size-6 shrink-0 rounded-full border-2 ${
                         style.accent === color
-                          ? "border-white ring-2 ring-[#284c3e]"
+                          ? "border-white ring-2 ring-[#276ef1]"
                           : "border-white shadow"
                       }`}
                       style={{ backgroundColor: color }}
@@ -407,7 +420,7 @@ export default function StyleSection({
                   </span>
                   <input
                     aria-label="Text size in points"
-                    className="mt-3 w-full accent-[#284c3e]"
+                    className="mt-3 w-full accent-[#276ef1]"
                     type="range"
                     min="10"
                     max="14"
@@ -445,7 +458,7 @@ export default function StyleSection({
                 </label>
               </div>
 
-              <div className="mt-5 rounded-lg bg-[#eef2eb] p-3">
+              <div className="mt-5 rounded-lg bg-[#eff3fe] p-3">
                 <p className="text-xs font-semibold text-ink">✓ &nbsp;Made to read beautifully</p>
                 <p className="mt-1 text-[11px] text-ink3">
                   Every style keeps your resume print-ready and ATS-friendly.

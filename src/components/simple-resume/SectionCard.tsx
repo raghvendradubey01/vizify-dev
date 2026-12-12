@@ -64,14 +64,14 @@ export default function SectionCard({
           </svg>
           <span className="min-w-0">
             <span className="block text-[14.5px] font-semibold text-[#171F1B]">{title}</span>
-            <span className="block truncate text-[12.5px] text-[#66716B]">
+            <span className="block truncate text-[12.5px] text-[#757575]">
               {summary || "Not added yet"}
             </span>
           </span>
         </span>
         <span className="ml-auto flex shrink-0 items-center gap-3">
           {status && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#66716B]">
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#757575]">
               <svg
                 aria-hidden="true"
                 className="size-3.5 text-[#3D7651]"
@@ -90,7 +90,7 @@ export default function SectionCard({
           <ChevronDownIcon className="size-4 text-[#5D6963] transition-transform group-open:rotate-180" />
         </span>
       </summary>
-      <div className="space-y-4 border-t border-[#EFEFE9] px-5 pb-5 pt-3">{children}</div>
+      <div className="space-y-4 border-t border-[#eeeeee] px-5 pb-5 pt-3">{children}</div>
     </details>
   );
 }

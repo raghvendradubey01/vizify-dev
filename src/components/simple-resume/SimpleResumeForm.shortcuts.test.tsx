@@ -11,12 +11,13 @@ Work Experience,Senior Designer,Acme,2021 - Present,Improved onboarding`);
 
 function renderForm() {
   const onChange = vi.fn();
+  const onProfessionChange = vi.fn(() => true);
   const onManageSections = vi.fn();
   render(
     <SimpleResumeForm
       data={DATA}
       onChange={onChange}
-      onProfessionChange={() => true}
+      onProfessionChange={onProfessionChange}
       onManageSections={onManageSections}
       style={DEFAULT_RESUME_STYLE}
       onStyleChange={vi.fn()}
@@ -26,10 +27,22 @@ function renderForm() {
       themes={[]}
     />,
   );
-  return { onChange, onManageSections };
+  return { onChange, onManageSections, onProfessionChange };
 }
 
 describe("Simple resume keyboard shortcuts", () => {
+  it("notifies the parent when a profession template is selected", async () => {
+    const user = userEvent.setup();
+    const { onProfessionChange } = renderForm();
+
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Switch profession template" }),
+      "analyst",
+    );
+
+    expect(onProfessionChange).toHaveBeenCalledWith("analyst");
+  });
+
   it("opens Find and Replace with Ctrl+H and replaces text across resume fields", async () => {
     const user = userEvent.setup();
     const { onChange } = renderForm();

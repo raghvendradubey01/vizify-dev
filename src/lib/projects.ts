@@ -1,12 +1,14 @@
 import { z } from "zod";
 
 export const VIEWS = ["table", "resume", "idcard", "board", "cards", "certificates"] as const;
+export type ProjectView = (typeof VIEWS)[number];
 export const ProjectInput = z.object({
   name: z.string().trim().min(1).max(100).default("Untitled project"),
   view: z.enum(VIEWS),
   csv: z.string().max(500_000),
   css: z.string().max(500_000),
   themeId: z.string().max(50).nullable().optional(),
+  photo: z.string().max(2_000_000).optional(),
 });
 export const ProjectPatch = ProjectInput.partial()
   .extend({
@@ -17,7 +19,7 @@ export const ProjectPatch = ProjectInput.partial()
 type Row = {
   id: string;
   name: string;
-  view: string;
+  view: ProjectView;
   csv?: string;
   css?: string;
   theme_id: string | null;

@@ -38,7 +38,7 @@ export default function SkillsSection({
         />
         <button
           type="submit"
-          className="h-[43px] shrink-0 rounded-lg bg-[#284c3e] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+          className="h-[43px] shrink-0 rounded-lg bg-[#276ef1] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
           disabled={!draft.trim()}
         >
           Add
@@ -50,11 +50,11 @@ export default function SkillsSection({
             key={`${skill}:${index}`}
             type="button"
             aria-label={`Remove ${skill}`}
-            className="inline-flex items-center gap-2 rounded-full border border-[#E3E2DA] bg-[#FAF9F5] px-3 py-1.5 text-[13px] font-medium text-[#171F1B] hover:border-[#B5C4B7] hover:bg-[#F4F6F1]"
+            className="inline-flex items-center gap-2 rounded-full border border-[#e2e2e2] bg-[#f6f6f6] px-3 py-1.5 text-[13px] font-medium text-black hover:border-[#cbcbcb] hover:bg-[#eeeeee]"
             onClick={() => onChange(skills.filter((_, current) => current !== index))}
           >
             {skill}
-            <span aria-hidden="true" className="text-[#66716B]">
+            <span aria-hidden="true" className="text-[#757575]">
               ×
             </span>
           </button>
