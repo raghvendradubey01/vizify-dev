@@ -75,4 +75,23 @@ describe("useUser", () => {
     });
     expect(result.current).toEqual({ user: null, loading: false });
   });
+
+  it("uses a supplied user immediately without repeating the initial lookup", async () => {
+    let authCallback: ((event: string, session: { user: User } | null) => void) | undefined;
+    mocks.onAuthStateChange.mockImplementation((callback) => {
+      authCallback = callback;
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+
+    const user = { id: "already-loaded-user" } as User;
+    const { result } = renderHook(() => useUser(user));
+
+    expect(result.current).toEqual({ user, loading: false });
+    expect(mocks.getUser).not.toHaveBeenCalled();
+
+    await act(async () => {
+      authCallback?.("SIGNED_OUT", null);
+    });
+    expect(result.current).toEqual({ user: null, loading: false });
+  });
 });

@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import type { User } from "@supabase/supabase-js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { listProjects } from "@/lib/cloud";
 import Dashboard from "./Dashboard";
 
 vi.mock("next/navigation", () => ({
@@ -33,6 +35,10 @@ vi.mock("@/lib/cloud", () => ({
   saveProject: vi.fn(),
 }));
 
+beforeEach(() => {
+  vi.mocked(listProjects).mockReset().mockResolvedValue([]);
+});
+
 describe("Dashboard", () => {
   it("renders a narrow quick-switch drawer with workspace navigation", async () => {
     render(
@@ -45,6 +51,32 @@ describe("Dashboard", () => {
       "href",
       "/",
     );
+  });
+
+  it("shows prefetched resumes immediately while refreshing the project list", () => {
+    vi.mocked(listProjects).mockReturnValue(new Promise(() => {}));
+    const user = { id: "new-user", email: "new@example.com", user_metadata: {} } as User;
+    const project = {
+      id: "project-1",
+      name: "Frontend Resume",
+      view: "resume" as const,
+      themeId: null,
+    };
+
+    render(
+      <Dashboard
+        defaultResumeCss=""
+        defaultResumeThemeId={null}
+        mode="panel"
+        initialUser={user}
+        initialProjects={[project]}
+      />,
+    );
+
+    expect(screen.getByText("1 saved in your workspace")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Frontend Resume" })).toBeVisible();
+    expect(screen.queryByLabelText("Loading resumes")).not.toBeInTheDocument();
+    expect(listProjects).toHaveBeenCalledWith(user.id);
   });
 
   it("opens the new-project dialog when requested by the editor header", async () => {

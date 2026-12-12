@@ -3,6 +3,7 @@ import {
   ApiError,
   duplicateProject,
   isRetryableSaveFailure,
+  listProjects,
   ProjectConflictError,
   saveProject,
 } from "./cloud";
@@ -28,6 +29,23 @@ describe("saveProject", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("shares an in-flight project list request for the same user", async () => {
+    let resolveFetch: ((response: Response) => void) | undefined;
+    fetchMock.mockReturnValue(
+      new Promise((resolve) => {
+        resolveFetch = resolve;
+      }),
+    );
+
+    const first = listProjects("user-1");
+    const second = listProjects("user-1");
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    resolveFetch?.(new Response("[]", { status: 200 }));
+    await expect(first).resolves.toEqual([]);
+    await expect(second).resolves.toEqual([]);
   });
 
   it("sends editor contents and the loaded version to the project save endpoint", async () => {

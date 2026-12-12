@@ -1,7 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { isPlan, type Plan } from "@/lib/plans";
+import type { User } from "@supabase/supabase-js";
 
-export type CurrentUser = { id: string; plan: Exclude<Plan, "guest"> } | null;
+export type CurrentUser = { id: string; plan: Exclude<Plan, "guest">; user: User } | null;
 
 export async function currentUser(): Promise<CurrentUser> {
   const supabase = await createClient();
@@ -12,8 +13,8 @@ export async function currentUser(): Promise<CurrentUser> {
 
   const { data } = await supabase.from("profiles").select("plan").eq("id", user.id).maybeSingle();
 
-  if (!data) return { id: user.id, plan: "free" };
+  if (!data) return { id: user.id, plan: "free", user };
 
   if (!isPlan(data.plan) || data.plan === "guest") return null;
-  return { id: user.id, plan: data.plan };
+  return { id: user.id, plan: data.plan, user };
 }

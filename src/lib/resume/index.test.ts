@@ -73,12 +73,14 @@ describe("resume themes", () => {
     expect(document).toContain('typeof event.data.css === "string"');
     expect(document).toContain("#resume-content .resume .r-bullets");
     expect(document).toContain("overflow-wrap: anywhere !important");
-    expect(document).toContain("event.data.fitToPage === true");
-    expect(document).toContain("fitResumeToPage(pageFit)");
-    expect(document).toContain("settings.pageHeight / scale");
+    expect(document).toContain("event.data.fitToWidth === true");
+    expect(document).toContain("fitResumeToWidth(pageFit)");
+    expect(document).toContain("(settings.pageWidth * 0.985) / contentWidth");
+    expect(document).not.toContain("(settings.pageHeight * 0.985) / contentHeight");
     expect(document).toContain("prefers-reduced-motion: no-preference");
     expect(document).toContain('type: "vizify:resume-preview-height"');
     expect(document).toContain("ResizeObserver(reportHeight)");
+    expect(document).toContain("page ? Math.ceil(page.scrollHeight) : 0");
     expect(document).toContain('content.querySelector(".resume")');
     expect(document).toContain(
       "var paddingTop = parseFloat(window.getComputedStyle(document.body).paddingTop) || 0;",

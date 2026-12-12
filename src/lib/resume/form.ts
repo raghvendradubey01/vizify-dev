@@ -526,7 +526,7 @@ export const DEFAULT_RESUME_STYLE: NormalizedResumeStyleSettings = {
   typography: "modern-sans",
   headingFont: "Plus Jakarta Sans",
   bodyFont: "Plus Jakarta Sans",
-  textSize: 11,
+  textSize: 12,
   textSizeUnit: "pt",
   paperSize: "A4",
   orientation: "portrait",
@@ -569,7 +569,7 @@ html body .resume:not(.resume--graphic):not(.resume--uiux) .r-title {
 }
 html body .resume:not(.resume--graphic):not(.resume--uiux) .r-role {
   margin-top: 5px !important;
-  font-size: 10px !important;
+  font-size: 11px !important;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--accent) !important;
@@ -580,7 +580,7 @@ html body .resume:not(.resume--graphic):not(.resume--uiux) .r-head .r-contact {
   justify-content: flex-start !important;
   gap: 4px 6px !important;
   margin: 10px 0 0 !important;
-  font-size: 10px !important;
+  font-size: 11px !important;
 }
 html body .resume:not(.resume--graphic):not(.resume--uiux) .r-contact li {
   gap: 0;
@@ -621,7 +621,7 @@ html body .resume:not(.resume--graphic):not(.resume--uiux) .r-sec h2 {
   padding: 0;
   border: 0;
   color: var(--accent) !important;
-  font-size: 10px !important;
+  font-size: 11px !important;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
@@ -670,7 +670,7 @@ html body .resume:not(.resume--graphic):not(.resume--uiux) .r-title {
 }
 html body .resume:not(.resume--graphic):not(.resume--uiux) .r-role {
   margin-top: 6px !important;
-  font-size: 10px !important;
+  font-size: 11px !important;
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
@@ -678,7 +678,7 @@ html body .resume:not(.resume--graphic):not(.resume--uiux) .r-head .r-contact {
   justify-content: center !important;
   gap: 6px 16px !important;
   margin: 14px 0 0 !important;
-  font-size: 10px !important;
+  font-size: 11px !important;
 }
 html body .resume:not(.resume--graphic):not(.resume--uiux) .r-head::after {
   display: block !important;
@@ -707,7 +707,7 @@ html body .resume:not(.resume--graphic):not(.resume--uiux) .r-sec h2 {
   margin-bottom: 8px;
   padding-bottom: 6px;
   border-bottom: 1px solid #dce1e7;
-  font-size: 10px !important;
+  font-size: 11px !important;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
@@ -743,7 +743,7 @@ html body .resume:not(.resume--graphic):not(.resume--uiux) .r-title {
 }
 html body .resume:not(.resume--graphic):not(.resume--uiux) .r-role {
   margin-top: 4px !important;
-  font-size: 10px !important;
+  font-size: 11px !important;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -753,7 +753,7 @@ html body .resume:not(.resume--graphic):not(.resume--uiux) .r-head .r-contact {
   justify-content: flex-end !important;
   gap: 6px 12px !important;
   margin: 0 !important;
-  font-size: 10px !important;
+  font-size: 11px !important;
 }
 html body .resume:not(.resume--graphic):not(.resume--uiux) .r-head::after {
   display: none !important;
@@ -778,7 +778,7 @@ html body .resume:not(.resume--graphic):not(.resume--uiux) .r-sec h2 {
   margin-bottom: 8px;
   padding-bottom: 6px;
   border-bottom: 1px solid #dbe3eb;
-  font-size: 10px !important;
+  font-size: 11px !important;
   font-weight: 700 !important;
   letter-spacing: 0.1em;
   text-transform: uppercase;

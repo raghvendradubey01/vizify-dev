@@ -92,6 +92,17 @@ describe("browser state persistence", () => {
     expect(restoreResumeStyle("project-1")).toEqual(DEFAULT_RESUME_STYLE);
   });
 
+  it("migrates the previous default font size but preserves newly chosen sizes", () => {
+    localStorage.setItem(
+      "vizify:resume:style:draft",
+      JSON.stringify({ ...DEFAULT_RESUME_STYLE, textSize: 11 }),
+    );
+    expect(restoreResumeStyle("draft").textSize).toBe(12);
+
+    persistResumeStyle("draft", { ...DEFAULT_RESUME_STYLE, textSize: 11 });
+    expect(restoreResumeStyle("draft").textSize).toBe(11);
+  });
+
   it("keeps custom accent colors separate for each resume project", () => {
     persistResumeStyle("project-1", { ...DEFAULT_RESUME_STYLE, accent: "#123456" });
     persistResumeStyle("project-2", { ...DEFAULT_RESUME_STYLE, accent: "#abcdef" });

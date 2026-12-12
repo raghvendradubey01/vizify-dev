@@ -4,6 +4,7 @@ import { toApi } from "@/lib/projects";
 import { cssKey, csvKey, getCsvIfExists, getCss, getPhoto, photoKey } from "@/lib/s3";
 
 const COLS = "id,name,view,csv,css,theme_id,updated_at,s3_key,s3_etag";
+const PROJECT_SUMMARY_COLS = "id,name,view,theme_id,updated_at";
 
 export class ProjectReadError extends Error {
   constructor(
@@ -13,6 +14,21 @@ export class ProjectReadError extends Error {
     super(message);
     this.name = "ProjectReadError";
   }
+}
+
+export async function listProjectsForUser(userId: string): Promise<CloudProject[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("projects")
+    .select(PROJECT_SUMMARY_COLS)
+    .eq("user_id", userId)
+    .is("deleted_at", null)
+    .order("updated_at", { ascending: false });
+  if (error) {
+    console.error("project list: lookup failed", error);
+    throw new ProjectReadError("Could not load projects", 500);
+  }
+  return data.map(toApi);
 }
 
 export async function readProjectForUser(
