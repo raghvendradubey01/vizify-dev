@@ -54,7 +54,7 @@ const RESUME_EDITOR_OPTIONS = {
 } as const;
 
 const secondaryButtonClass =
-  "inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-[#e1e0d7] bg-white px-3 text-xs font-medium text-[#44534b] transition-colors hover:bg-[#f8f9f6]";
+  "inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-[#e2e2e2] bg-white px-3 text-xs font-medium text-[#545454] transition-colors hover:bg-[#f6f6f6]";
 
 function mapCsvHeaders(csv: string, mapping: CsvHeaderMap) {
   const rows = parseCsv(csv);
@@ -271,7 +271,7 @@ export default function AdvancedPanel({
                     setCssEditor({ ...currentCssEditor, enabled: !currentCssEditor.enabled })
                   }
                   className={`relative h-6 w-11 rounded-full transition-colors ${
-                    cssEnabled ? "bg-[#17392b]" : "bg-[#d6d8d1]"
+                    cssEnabled ? "bg-[#17392b]" : "bg-[#cbcbcb]"
                   }`}
                 >
                   <span
@@ -334,7 +334,7 @@ export default function AdvancedPanel({
                   });
                   onStyleChange({ ...style, customCss: DEFAULT_CUSTOM_CSS });
                 }}
-                className="min-h-9 px-0 text-xs font-medium text-[#44534b] transition-colors hover:text-[#17392b]"
+                className="min-h-9 px-0 text-xs font-medium text-[#545454] transition-colors hover:text-[#17392b]"
               >
                 Reset to default
               </button>

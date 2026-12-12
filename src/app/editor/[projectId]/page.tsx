@@ -1,25 +1,50 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { notFound, redirect } from "next/navigation";
 import Playground from "@/components/Playground";
-import { loadResumeThemes } from "@/lib/resume/themes/load";
-import { loadThemes } from "@/lib/table/themes/load";
+import { getEditorThemes } from "@/lib/editor-themes";
+import { ProjectReadError, readProjectForUser } from "@/lib/project-server";
+import { currentUser } from "@/lib/session";
+import { isViewEnabled } from "@/lib/features";
+import type { CloudProject } from "@/lib/cloud";
 
 async function ProjectEditorContent({ params }: { params: Promise<{ projectId: string }> }) {
   await connection();
   const { projectId } = await params;
+  const next = `/editor/${encodeURIComponent(projectId)}`;
+  const user = await currentUser();
+  if (!user) redirect(`/sign-in?next=${encodeURIComponent(next)}`);
+
+  let initialProject: CloudProject | null = null;
+  let initialProjectError = "";
+  try {
+    initialProject = await readProjectForUser(user.id, projectId);
+  } catch (error) {
+    if (!(error instanceof ProjectReadError)) throw error;
+    initialProjectError = error.message;
+  }
+  if (initialProject && !isViewEnabled(initialProject.view)) {
+    initialProjectError = "This project uses a view that is currently unavailable.";
+    initialProject = null;
+  }
+  if (!initialProject && !initialProjectError) notFound();
+
+  const { themes, resumeThemes } = await getEditorThemes();
 
   return (
-    <Playground themes={loadThemes()} resumeThemes={loadResumeThemes()} projectId={projectId} />
+    <Playground
+      themes={themes}
+      resumeThemes={resumeThemes}
+      projectId={projectId}
+      initialProject={initialProject ?? undefined}
+      initialProjectError={initialProjectError}
+    />
   );
 }
 
 export default function ProjectEditorPage({ params }: { params: Promise<{ projectId: string }> }) {
   return (
-    <Suspense
-      fallback={
-        <main className="grid min-h-screen place-items-center text-ink3">Loading editor…</main>
-      }
-    >
+    <Suspense fallback={null}>
       <ProjectEditorContent params={params} />
     </Suspense>
   );

@@ -3,9 +3,17 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Logo from "@/components/Logo";
+import { useUser } from "@/app/hooks/useUser";
+import { listProjects } from "@/lib/cloud";
 
-function LandingLogo() {
-  return <Logo />;
+function LandingLogo({
+  onDark = false,
+  size = "md",
+}: {
+  onDark?: boolean;
+  size?: "sm" | "md" | "lg";
+}) {
+  return <Logo onDark={onDark} size={size} />;
 }
 
 function MenuIcon() {
@@ -247,11 +255,11 @@ function DataFlowIcon({ stage }: { stage: "editor" | "csv" | "versions" }) {
 
   return (
     <span
-      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${color}`}
+      className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-md ${color}`}
     >
       <svg
         viewBox="0 0 24 24"
-        className="size-4"
+        className="size-2.5"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.8"
@@ -286,9 +294,9 @@ function DataFlowConnector({ label }: { label: string }) {
   return (
     <span
       aria-hidden="true"
-      className="flex items-center justify-center gap-2 py-1 text-blue-600 lg:flex-col lg:gap-0 lg:py-0"
+      className="flex items-center justify-center gap-2 py-1 text-blue-600 min-[900px]:flex-col min-[900px]:gap-0 min-[900px]:py-0"
     >
-      <svg className="h-7 w-5 lg:hidden" viewBox="0 0 20 28" fill="none">
+      <svg className="h-7 w-5 min-[900px]:hidden" viewBox="0 0 20 28" fill="none">
         <path d="M10 2 L10 23" stroke="currentColor" strokeWidth="1.75" strokeDasharray="3 3" />
         <path
           d="M6 19L10 24L14 19"
@@ -298,7 +306,7 @@ function DataFlowConnector({ label }: { label: string }) {
           strokeLinejoin="round"
         />
       </svg>
-      <svg className="hidden h-10 w-16 lg:block" viewBox="0 0 64 40" fill="none">
+      <svg className="hidden h-10 w-9 min-[900px]:block" viewBox="0 0 64 40" fill="none">
         <path
           d="M2 20 L56 20"
           stroke="currentColor"
@@ -836,8 +844,7 @@ const careerVersions = [
 ];
 
 const footerTargets: Record<string, string> = {
-  "AI Tailor Chat": "#experience",
-  "CSV Mode": "#data-control",
+  "Design & Themes": "#experience",
   "Product Tour": "#experience",
   "How It Works": "#data-control",
   FAQ: "#faq",
@@ -847,48 +854,111 @@ const footerTargets: Record<string, string> = {
 
 export default function LaunchPage() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [workspaceProjects, setWorkspaceProjects] = useState<{
+    userId: string;
+    count: number;
+  } | null>(null);
   const [heroAccent, setHeroAccent] = useState("#2563eb");
   const [activeFaq, setActiveFaq] = useState<number | null>(0);
   const [selectedCsvRow, setSelectedCsvRow] = useState(0);
   const [enabledCsvRows, setEnabledCsvRows] = useState<string[]>(careerVersions[0].rows);
   const [activeCareerVersion, setActiveCareerVersion] = useState(0);
   const [workspaceTab, setWorkspaceTab] = useState<"build" | "ai">("build");
-  const footerActions: Record<string, () => void> = {
-    "AI Tailor Chat": () => setWorkspaceTab("ai"),
-  };
+  const { user } = useUser();
+  const userId = user?.id;
+  const projectsHref = user ? "/dashboard" : "/sign-in?next=%2Fdashboard";
+  const projectCount =
+    workspaceProjects && workspaceProjects.userId === userId ? workspaceProjects.count : null;
+  const displayName =
+    (typeof user?.user_metadata?.full_name === "string" && user.user_metadata.full_name) ||
+    (typeof user?.user_metadata?.name === "string" && user.user_metadata.name) ||
+    user?.email?.split("@")[0] ||
+    "Account";
+  const initials =
+    displayName
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0] ?? "")
+      .join("")
+      .toUpperCase() || "U";
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    listProjects()
+      .then((projects) => {
+        if (active) setWorkspaceProjects({ userId, count: projects.length });
+      })
+      .catch((error) => {
+        console.error("Could not load landing page project count", error);
+      });
+    return () => {
+      active = false;
+    };
+  }, [userId]);
 
   return (
     <div
       id="top"
       className="vizify-landing relative min-h-screen overflow-x-clip bg-paper text-ink"
     >
-      <header className="sticky top-0 z-30 flex h-[64px] items-center justify-between border-b border-[#edf0f5] bg-white/90 px-[16px] font-[family-name:var(--font-plus-jakarta)] backdrop-blur-md sm:px-[40px]">
+      <header className="sticky top-0 z-30 flex h-[64px] items-center justify-between border-b border-white/10 bg-black px-[16px] font-[family-name:var(--font-plus-jakarta)] text-white backdrop-blur-md sm:px-[40px]">
         <Link href="/" aria-label="Vizify home" className="relative z-10">
-          <LandingLogo />
+          <LandingLogo onDark />
         </Link>
 
         <nav
           aria-label="Primary"
-          className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-[28px] text-[13px] font-medium text-[#3d4656] md:flex"
+          className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-[28px] text-[13px] font-medium text-white/85 md:flex"
         >
-          <a href="#experience" className="hover:text-[#3155c8]">
+          <a href="#experience" className="hover:text-white">
             Product
           </a>
-          <a href="#data-control" className="hover:text-[#3155c8]">
+          <a href="#data-control" className="hover:text-white">
             How It Works
           </a>
-          <a href="#faq" className="hover:text-[#3155c8]">
+          <a href="#faq" className="hover:text-white">
             FAQ
           </a>
-        </nav>
-        <div className="relative z-10 hidden items-center gap-[24px] text-[13px] font-medium text-[#3d4656] md:flex">
-          <Link href="/sign-in">Sign in</Link>
-          <Link
-            href="/editor"
-            className="rounded-[8px] bg-[#18181b] px-[13px] py-[9px] font-semibold text-white"
-          >
-            Get Started
+          <Link href={projectsHref} className="hover:text-white">
+            Projects
           </Link>
+        </nav>
+        <div className="relative z-10 hidden items-center gap-[12px] text-[13px] font-medium text-white md:flex">
+          {user ? (
+            <>
+              <Link
+                href="/dashboard"
+                className="inline-flex items-center gap-[9px] rounded-[8px] px-[8px] py-[7px] transition-colors hover:bg-white/10"
+              >
+                <span className="grid size-[24px] place-items-center rounded-[6px] bg-white text-[11px] font-semibold text-black">
+                  {initials}
+                </span>
+                <span>Workspace{projectCount !== null ? ` (${projectCount})` : ""}</span>
+              </Link>
+              <Link
+                href="/editor"
+                className="inline-flex items-center gap-[7px] rounded-[8px] bg-white px-[16px] py-[9px] font-semibold text-[#111827] transition-colors hover:bg-[#f1f1f1]"
+              >
+                Open Studio <span aria-hidden="true">→</span>
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link
+                href="/sign-in?next=%2Fdashboard"
+                className="rounded-[8px] px-[12px] py-[9px] text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-uber-accent"
+              >
+                Sign in
+              </Link>
+              <Link
+                href="/editor"
+                className="inline-flex items-center gap-[7px] rounded-[8px] bg-white px-[16px] py-[9px] font-semibold text-black transition-colors hover:bg-[#f1f1f1]"
+              >
+                Start free <span aria-hidden="true">→</span>
+              </Link>
+            </>
+          )}
         </div>
 
         <button
@@ -896,7 +966,7 @@ export default function LaunchPage() {
           aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((open) => !open)}
-          className="grid size-[36px] cursor-pointer place-items-center rounded-[10px] border border-[#dde4ed] bg-white text-ink shadow-[0_2px_5px_rgba(31,40,55,0.05)] transition-colors hover:bg-sunken md:hidden"
+          className="grid size-[36px] cursor-pointer place-items-center rounded-[10px] border border-white/15 bg-white/5 text-white transition-colors hover:bg-white/10 md:hidden"
         >
           <MenuIcon />
         </button>
@@ -904,38 +974,50 @@ export default function LaunchPage() {
         {menuOpen && (
           <nav
             aria-label="Mobile navigation"
-            className="absolute right-[16px] top-[58px] w-[240px] rounded-[12px] border border-[#e4e4e7] bg-white p-[10px] shadow-[0_16px_40px_rgba(24,24,27,0.12)] sm:right-[40px]"
+            className="absolute right-[16px] top-[58px] w-[calc(100%-32px)] max-w-[240px] rounded-[12px] border border-white/15 bg-[#111] p-[10px] text-white shadow-[0_16px_40px_rgba(24,24,27,0.12)] sm:right-[40px]"
           >
             <div className="grid gap-[3px]">
               {[
                 ["Product", "#experience"],
                 ["How It Works", "#data-control"],
                 ["FAQ", "#faq"],
+                ["Projects", projectsHref],
               ].map(([label, target]) => (
-                <a
+                <Link
                   key={label}
                   href={target}
-                  className="rounded-[8px] px-[12px] py-[10px] text-[14px] font-medium text-[#27272a] hover:bg-[#f4f4f5]"
+                  className="rounded-[8px] px-[12px] py-[10px] text-[14px] font-medium text-white/85 hover:bg-white/10"
                   onClick={() => setMenuOpen(false)}
                 >
                   {label}
-                </a>
+                </Link>
               ))}
             </div>
-            <div className="mt-[8px] flex gap-[8px] border-t border-[#e4e4e7] pt-[10px]">
-              <Link
-                href="/sign-in"
-                onClick={() => setMenuOpen(false)}
-                className="flex-1 rounded-[8px] border border-[#e4e4e7] px-[10px] py-[9px] text-center text-[13px] font-semibold"
-              >
-                Sign in
-              </Link>
+            <div className="mt-[8px] flex gap-[8px] border-t border-white/15 pt-[10px]">
+              {user && (
+                <Link
+                  href="/dashboard"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex-1 rounded-[8px] border border-white/15 px-[10px] py-[9px] text-center text-[13px] font-semibold"
+                >
+                  Workspace{projectCount !== null ? ` (${projectCount})` : ""}
+                </Link>
+              )}
+              {!user && (
+                <Link
+                  href="/sign-in?next=%2Fdashboard"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex-1 rounded-[8px] border border-white/20 px-[10px] py-[9px] text-center text-[13px] font-semibold"
+                >
+                  Sign in
+                </Link>
+              )}
               <Link
                 href="/editor"
                 onClick={() => setMenuOpen(false)}
-                className="flex-1 rounded-[8px] bg-[#18181b] px-[10px] py-[9px] text-center text-[13px] font-semibold text-white"
+                className="flex-1 rounded-[8px] bg-white px-[10px] py-[9px] text-center text-[13px] font-semibold text-black"
               >
-                Get Started
+                {user ? "Open Studio" : "Get Started"}
               </Link>
             </div>
           </nav>
@@ -965,26 +1047,25 @@ export default function LaunchPage() {
             <p className="text-[14px] font-semibold sm:text-[15px]" style={{ color: heroAccent }}>
               Build. Improve. Tailor. Get noticed.
             </p>
-            <h1 className="mx-auto mt-[18px] max-w-[720px] text-[36px] font-bold leading-[1.04] tracking-[-0.055em] text-[#101827] sm:text-[58px]">
+            <h1 className="mx-auto mt-[18px] max-w-[560px] text-[34px] font-bold leading-[1.04] tracking-[-0.055em] text-black sm:text-[40px] md:max-w-[640px] md:text-[52px]">
               Your career deserves
               <br />
               more than a resume.
             </h1>
-            <p className="mx-auto mt-[22px] max-w-[520px] text-[17px] leading-[1.55] text-[#657087] sm:text-[18px]">
-              Keep your experience and projects in one structured profile. Edit with guided forms,
-              switch to CSV for portable control, and export a polished resume for each opportunity.
-              CSV editing is always optional.
+            <p className="mx-auto mt-[22px] max-w-[560px] text-[16px] leading-[1.55] text-[#545454] sm:text-[18px]">
+              One career profile that connects your experience, honest AI rewrites, ATS checks, and
+              role-specific tailoring—ready to export cleanly whenever opportunity knocks.
             </p>
             <div className="mt-[30px] flex flex-col items-center justify-center gap-[12px] sm:flex-row">
               <Link
                 href="/editor"
-                className="flex h-[48px] w-full items-center justify-center gap-[12px] rounded-[8px] bg-[#111827] px-[22px] text-[14px] font-semibold text-white shadow-[0_8px_18px_rgba(17,24,39,0.1)] transition-colors hover:bg-[#27272a] sm:w-auto sm:min-w-[204px]"
+                className="flex h-[48px] w-full items-center justify-center gap-[12px] rounded-[8px] bg-uber-black px-[18px] text-[14px] font-semibold text-uber-white shadow-uber-sm transition-colors hover:bg-uber-inverse-hover sm:w-auto sm:min-w-[200px]"
               >
                 Start Building Free <ArrowIcon />
               </Link>
               <Link
                 href="#data-control"
-                className="flex h-[48px] w-full items-center justify-center rounded-[8px] border border-[#e4e4e7] bg-white px-[22px] text-[14px] font-semibold text-[#111827] transition-colors hover:bg-[#f4f4f5] sm:w-auto sm:min-w-[224px]"
+                className="flex h-[48px] w-full items-center justify-center rounded-[8px] bg-uber-surface-alt px-[18px] text-[14px] font-semibold text-uber-ink transition-colors hover:bg-uber-bg sm:w-auto sm:min-w-[160px]"
               >
                 See How It Works
               </Link>
@@ -1117,185 +1198,194 @@ export default function LaunchPage() {
 
         <section
           id="data-control"
-          className="vizify-workspace-dots relative overflow-hidden border-b border-zinc-200 bg-[#fafafa] px-4 py-14 text-zinc-950 sm:px-6 sm:py-20 lg:px-8"
+          className="vizify-workspace-dots relative overflow-hidden border-b border-zinc-200 bg-[#fafafa] px-4 py-10 text-zinc-950 sm:px-6 sm:py-14 lg:px-8"
         >
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-0 h-56 bg-gradient-to-b from-[#fafafa] via-[#fafafa]/40 to-transparent"
           />
           <div className="relative z-10 mx-auto max-w-7xl">
-            <div className="max-w-3xl">
+            <div className="mb-6 max-w-3xl">
               <div className="flex flex-wrap items-center gap-2.5">
-                <span className="text-[12.5px] font-semibold tracking-wide text-blue-600">
-                  Write once, tailor everywhere
+                <span className="text-[12px] font-semibold tracking-wide text-blue-600">
+                  Write once, tailor for every role
                 </span>
-                <span className="inline-flex shrink-0 items-center whitespace-nowrap font-mono text-[11px] font-medium tracking-tight text-emerald-700">
+                <span className="font-mono text-[10px] font-medium tracking-tight text-emerald-700">
                   Available Now
                 </span>
               </div>
-              <h2 className="mt-2.5 text-[clamp(1.85rem,3.4vw,2.65rem)] leading-[1.1] font-bold tracking-[-0.03em] text-balance text-zinc-950">
-                Your resume shouldn&apos;t be locked into one format.
+              <h2 className="mt-2 text-[clamp(1.75rem,3.2vw,2.25rem)] leading-[1.08] font-bold tracking-[-0.04em] text-balance text-zinc-950">
+                One career profile.
+                <br />
+                Every tailored resume.
               </h2>
-              <p className="mt-3.5 text-[15.5px] leading-relaxed text-zinc-600">
-                Maintain one master career profile instead of juggling{" "}
-                <code className="rounded border border-zinc-200 bg-zinc-100 px-1.5 py-0.5 font-mono text-[13px] font-medium text-zinc-900">
+              <p className="mt-2.5 max-w-3xl text-[13px] leading-relaxed text-zinc-600">
+                Keep all your roles, projects, and education in one place instead of juggling{" "}
+                <code className="rounded border border-zinc-200 bg-zinc-100 px-1 py-0.5 font-mono text-[11px] font-medium text-zinc-900">
                   Resume_Final_v7_SWE.pdf
                 </code>{" "}
-                copies. Edit visually when you want simplicity, or work in CSV when you want total
-                portability—without compiling raw code.
+                copies. Choose which highlights fit each application and export a clean PDF without
+                reformatting.
               </p>
             </div>
-            <div className="mt-8 rounded-2xl border border-zinc-200 bg-white/90 p-4 shadow-xs backdrop-blur-md sm:p-7">
-              <div className="grid grid-cols-1 items-center gap-4 lg:grid-cols-[1fr_64px_1.45fr_64px_1fr] lg:gap-0">
-                <article className="flex h-full flex-col justify-between rounded-xl border border-zinc-200 bg-zinc-50/90 p-4 sm:p-5">
-                  <div className="flex items-center justify-between gap-2 border-b border-zinc-200 pb-3">
-                    <div className="flex items-center gap-2">
+            <div className="rounded-xl border border-zinc-200 bg-white/90 p-3 shadow-xs backdrop-blur-md sm:p-4">
+              <div className="grid grid-cols-1 items-stretch gap-3 min-[900px]:grid-cols-[minmax(0,1fr)_56px_minmax(0,1.8fr)_56px_minmax(0,1fr)] min-[900px]:gap-0">
+                <article
+                  aria-label="Career Profile"
+                  className="flex min-w-0 flex-col rounded-lg border border-zinc-200 bg-zinc-50/90 p-3 sm:p-4"
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-zinc-200 pb-2">
+                    <div className="flex min-w-0 items-center gap-1.5">
                       <DataFlowIcon stage="editor" />
-                      <span className="text-[13px] font-semibold text-zinc-950">
-                        1. Form Editor
+                      <span className="truncate text-[13px] font-semibold text-zinc-950">
+                        1. Career Profile
                       </span>
                     </div>
-                    <span className="font-mono text-[10.5px] text-zinc-500">Input</span>
+                    <span className="shrink-0 font-mono text-[10px] text-blue-600">Details</span>
                   </div>
-                  <p className="mt-3 text-[12px] text-zinc-500">
-                    Click any row in Node 2 to inspect it visually:
+                  <p className="mt-2 text-[11px] leading-relaxed text-zinc-500">
+                    Click any experience in Step 2 to inspect it.
                   </p>
-                  <div className="mt-3 space-y-2.5">
-                    <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2">
-                      <span className="block text-[10.5px] font-medium text-zinc-500">Role</span>
-                      <span className="text-[12.5px] font-semibold text-zinc-950">
+                  <div className="mt-2 space-y-2">
+                    <div className="rounded-md border border-zinc-200 bg-white px-2.5 py-2">
+                      <span className="block text-[10px] font-medium leading-4 text-zinc-500">
+                        Role
+                      </span>
+                      <span className="block truncate text-[12px] leading-5 font-semibold text-zinc-950">
                         {csvCareerRows[selectedCsvRow].role}
                       </span>
                     </div>
-                    <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2">
-                      <span className="block text-[10.5px] font-medium text-zinc-500">
+                    <div className="rounded-md border border-zinc-200 bg-white px-2.5 py-2">
+                      <span className="block text-[10px] font-medium leading-4 text-zinc-500">
                         Organization
                       </span>
-                      <span className="text-[12.5px] font-semibold text-zinc-950">
+                      <span className="block truncate text-[12px] leading-5 font-semibold text-zinc-950">
                         {csvCareerRows[selectedCsvRow].organization}
                       </span>
                     </div>
-                    <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2">
-                      <span className="block text-[10.5px] font-medium text-zinc-500">
-                        Highlight
+                    <div className="rounded-md border border-zinc-200 bg-white px-2.5 py-2">
+                      <span className="block text-[10px] font-medium leading-4 text-zinc-500">
+                        Resume Bullet
                       </span>
-                      <span className="text-[11.5px] leading-relaxed text-zinc-700">
+                      <span className="line-clamp-3 text-[10px] leading-5 text-zinc-700">
                         {csvCareerRows[selectedCsvRow].highlight}
                       </span>
                     </div>
                   </div>
                 </article>
-                <DataFlowConnector label="sync" />
+                <DataFlowConnector label="tailor" />
                 <article
-                  aria-label="Structured CSV Data"
-                  className="flex h-full flex-col justify-between rounded-xl border border-blue-200 bg-white p-4 shadow-xs sm:p-5"
+                  aria-label="Select Highlights"
+                  className="flex min-w-0 flex-col rounded-lg border border-zinc-300 bg-white p-3 shadow-xs sm:p-4"
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 border-b border-zinc-200 pb-3">
-                      <div className="flex items-center gap-2">
-                        <DataFlowIcon stage="csv" />
-                        <span className="text-[13px] font-semibold text-zinc-950">
-                          2. Structured CSV Data
-                        </span>
-                      </div>
-                      <span className="font-mono text-[10.5px] font-medium text-blue-600">
-                        master_career.csv
+                  <div className="flex items-center justify-between gap-2 border-b border-zinc-200 pb-2">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <DataFlowIcon stage="csv" />
+                      <span className="truncate text-[13px] font-semibold text-zinc-950">
+                        2. Select Highlights
                       </span>
                     </div>
-                    <p className="mt-2.5 text-[12px] text-zinc-500">
-                      Toggle rows for{" "}
-                      <strong className="font-semibold text-zinc-800">
-                        {careerVersions[activeCareerVersion].name}
-                      </strong>
-                    </p>
-                    <div className="mt-2.5 overflow-x-auto rounded-lg border border-zinc-200">
-                      <table className="w-full border-collapse text-left font-mono text-[10.5px] tabular-nums">
-                        <thead>
-                          <tr className="border-b border-zinc-200 bg-zinc-100 text-zinc-600">
-                            <th className="w-8 px-2 py-2 text-center font-medium">on</th>
-                            <th className="px-2.5 py-2 font-medium">role</th>
-                            <th className="px-2.5 py-2 font-medium">org</th>
-                            <th className="px-2.5 py-2 font-medium">highlight</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-zinc-100">
-                          {csvCareerRows.map((row, index) => {
-                            const isSelected = selectedCsvRow === index;
-                            const isEnabled = enabledCsvRows.includes(row.role);
-                            const rowClassName = isSelected
-                              ? "bg-blue-50/80 text-zinc-950"
-                              : isEnabled
-                                ? "bg-white text-zinc-800 hover:bg-zinc-50"
-                                : "bg-zinc-50/60 text-zinc-400";
-
-                            return (
-                              <tr
-                                key={row.role}
-                                aria-selected={isSelected}
-                                onClick={() => setSelectedCsvRow(index)}
-                                className={`cursor-pointer transition-colors ${rowClassName}`}
-                              >
-                                <td className="px-2 py-2 text-center">
-                                  <input
-                                    type="checkbox"
-                                    aria-label={`Include ${row.role} in version`}
-                                    checked={isEnabled}
-                                    onChange={(event) => {
-                                      setSelectedCsvRow(index);
-                                      setEnabledCsvRows((current) =>
-                                        event.target.checked
-                                          ? [...current, row.role]
-                                          : current.filter((role) => role !== row.role),
-                                      );
-                                    }}
-                                    className="h-4 w-4 cursor-pointer rounded border-zinc-300 accent-blue-600"
-                                  />
-                                </td>
-                                <td className="whitespace-nowrap px-2.5 py-2 font-medium">
-                                  <button
-                                    type="button"
-                                    aria-pressed={isSelected}
-                                    onClick={() => setSelectedCsvRow(index)}
-                                    className="text-left"
-                                  >
-                                    {row.role}
-                                  </button>
-                                </td>
-                                <td className="whitespace-nowrap px-2.5 py-2">
-                                  {row.organization}
-                                </td>
-                                <td className="max-w-[155px] truncate px-2.5 py-2">
-                                  {row.highlight}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
+                    <span className="shrink-0 font-mono text-[10px] font-medium text-blue-600">
+                      Master Profile
+                    </span>
                   </div>
-                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-zinc-200 pt-3 font-mono text-[10.5px] text-zinc-500">
+                  <p className="mt-2 text-[11px] text-zinc-500">
+                    Choose items to include for{" "}
+                    <strong className="font-semibold text-zinc-800">
+                      {careerVersions[activeCareerVersion].name}
+                    </strong>
+                    :
+                  </p>
+                  <div className="mt-2 overflow-hidden rounded-md border border-zinc-200">
+                    <table className="w-full table-fixed border-collapse text-left font-mono text-[11px] leading-5 tabular-nums">
+                      <thead>
+                        <tr className="border-b border-zinc-200 bg-zinc-50 text-zinc-500">
+                          <th className="w-8 px-2 py-1.5 text-center font-medium">Use</th>
+                          <th className="w-[26%] truncate px-2 py-1.5 font-medium">Role</th>
+                          <th className="w-[28%] truncate px-2 py-1.5 font-medium">Organization</th>
+                          <th className="truncate px-2 py-1.5 font-medium">Highlight</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-zinc-100">
+                        {csvCareerRows.map((row, index) => {
+                          const isSelected = selectedCsvRow === index;
+                          const isEnabled = enabledCsvRows.includes(row.role);
+                          const rowClassName = isSelected
+                            ? "bg-blue-50/80 text-zinc-950"
+                            : isEnabled
+                              ? "bg-white text-zinc-800 hover:bg-zinc-50"
+                              : "bg-zinc-50/60 text-zinc-400";
+
+                          return (
+                            <tr
+                              key={row.role}
+                              aria-selected={isSelected}
+                              onClick={() => setSelectedCsvRow(index)}
+                              className={`cursor-pointer transition-colors ${rowClassName}`}
+                            >
+                              <td className="px-2 py-1.5 text-center">
+                                <input
+                                  type="checkbox"
+                                  aria-label={`Include ${row.role} in version`}
+                                  checked={isEnabled}
+                                  onChange={(event) => {
+                                    setSelectedCsvRow(index);
+                                    setEnabledCsvRows((current) =>
+                                      event.target.checked
+                                        ? [...current, row.role]
+                                        : current.filter((role) => role !== row.role),
+                                    );
+                                  }}
+                                  className="h-3.5 w-3.5 cursor-pointer rounded border-zinc-300 accent-zinc-950"
+                                />
+                              </td>
+                              <td className="truncate px-2 py-1.5 font-medium">
+                                <button
+                                  type="button"
+                                  aria-pressed={isSelected}
+                                  onClick={() => setSelectedCsvRow(index)}
+                                  className="block max-w-full cursor-pointer truncate text-left"
+                                >
+                                  {row.role}
+                                </button>
+                              </td>
+                              <td className="truncate px-2 py-1.5">{row.organization}</td>
+                              <td className="max-w-[112px] truncate px-2 py-1.5">
+                                {row.highlight}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-zinc-200 pt-2 font-mono text-[11px] text-zinc-500">
                     <span>
-                      {enabledCsvRows.length} / {csvCareerRows.length} rows active
+                      {enabledCsvRows.length} / {csvCareerRows.length} items included
                     </span>
                     <Link
                       href="/editor"
-                      className="shrink-0 cursor-pointer whitespace-nowrap font-sans text-[12px] font-medium text-blue-600 hover:text-blue-700"
+                      className="shrink-0 cursor-pointer whitespace-nowrap font-sans text-[11px] font-medium text-blue-600 hover:text-blue-700"
                     >
-                      Open CSV →
+                      Open Studio →
                     </Link>
                   </div>
                 </article>
-                <DataFlowConnector label="render" />
-                <article className="flex h-full flex-col justify-between rounded-xl border border-zinc-200 bg-zinc-50/90 p-4 sm:p-5">
-                  <div className="flex items-center justify-between gap-2 border-b border-zinc-200 pb-3">
-                    <div className="flex items-center gap-2">
+                <DataFlowConnector label="export" />
+                <article
+                  aria-label="Tailored Resumes"
+                  className="flex min-w-0 flex-col rounded-lg border border-zinc-200 bg-zinc-50/90 p-3 sm:p-4"
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-zinc-200 pb-2">
+                    <div className="flex min-w-0 items-center gap-1.5">
                       <DataFlowIcon stage="versions" />
-                      <span className="text-[13px] font-semibold text-zinc-950">3. Versions</span>
+                      <span className="truncate text-[13px] font-semibold text-zinc-950">
+                        3. Tailored Resumes
+                      </span>
                     </div>
-                    <span className="font-mono text-[10.5px] text-zinc-500">Outputs</span>
+                    <span className="shrink-0 font-mono text-[8px] text-zinc-500">PDFs</span>
                   </div>
-                  <div className="mt-4 space-y-2.5">
+                  <div className="mt-2 space-y-2">
                     {careerVersions.map((version, index) => (
                       <button
                         key={version.name}
@@ -1309,24 +1399,24 @@ export default function LaunchPage() {
                           );
                           setSelectedCsvRow(Math.max(firstIncludedRow, 0));
                         }}
-                        className={`relative w-full cursor-pointer rounded-xl border p-3 text-left transition-all duration-200 hover:z-10 hover:scale-[1.03] hover:shadow-sm ${
+                        className={`relative w-full cursor-pointer rounded-md border px-2.5 py-2 text-left transition-colors hover:z-10 hover:shadow-sm ${
                           activeCareerVersion === index
-                            ? "border-zinc-300 bg-white shadow-xs"
-                            : "border-zinc-200 bg-white/60 hover:bg-white"
+                            ? "border-zinc-400 bg-white shadow-xs"
+                            : "border-zinc-200 bg-white/70 hover:bg-white"
                         }`}
                       >
-                        <span className="flex justify-between gap-2">
-                          <span className="text-[13px] font-semibold text-zinc-950">
+                        <span className="flex justify-between gap-1">
+                          <span className="truncate text-[12px] font-semibold text-zinc-950">
                             {version.name}
                           </span>
-                          <span className="font-mono text-[10.5px] font-semibold tabular-nums">
-                            {version.rows.length} rows
+                          <span className="shrink-0 font-mono text-[10px] font-semibold tabular-nums text-zinc-600">
+                            {version.rows.length} items
                           </span>
                         </span>
-                        <span className="mt-0.5 block text-[11.5px] text-zinc-500">
+                        <span className="mt-0.5 block truncate text-[10px] text-zinc-500">
                           {version.focus}
                         </span>
-                        <span className="mt-1.5 block font-mono text-[10.5px] text-zinc-400">
+                        <span className="mt-1 block truncate font-mono text-[10px] text-zinc-400">
                           {version.filename}
                         </span>
                       </button>
@@ -1334,6 +1424,37 @@ export default function LaunchPage() {
                   </div>
                 </article>
               </div>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5">
+              <span className="text-[9px] font-medium text-zinc-500">
+                Jump in with a role preset:
+              </span>
+              <nav
+                aria-label="Jump in with a role preset"
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                {[
+                  { label: "Software Engineer", profession: "engineer" },
+                  { label: "Data Analyst", profession: "analyst" },
+                  { label: "Product Manager", profession: "product" },
+                  { label: "Business & Growth", profession: "growth" },
+                  { label: "Student & Intern", profession: "campus" },
+                ].map((preset) => (
+                  <Link
+                    key={preset.profession}
+                    href={`/editor?profession=${preset.profession}`}
+                    className="group inline-flex min-h-6 cursor-pointer items-center gap-0.5 rounded-md border border-zinc-200 bg-white px-1.5 py-1 text-[8px] font-medium text-zinc-800 transition-colors hover:border-black hover:bg-black hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                  >
+                    {preset.label}
+                    <span
+                      aria-hidden="true"
+                      className="text-zinc-400 transition-colors group-hover:text-white"
+                    >
+                      ↗
+                    </span>
+                  </Link>
+                ))}
+              </nav>
             </div>
           </div>
         </section>
@@ -1344,19 +1465,23 @@ export default function LaunchPage() {
             <div className="mt-6 max-w-[1028px] space-y-2.5">
               {[
                 [
-                  "Do I need to know CSV or coding to use Vizify?",
-                  "Not at all. Vizify opens in a simple, visual form editor: add your experience, choose a theme, and preview your resume as you edit. CSV is optional for people who want direct table editing or portable data.",
+                  "Can I create multiple tailored resumes from one profile?",
+                  "Yes. Keep one master profile, select the experience that fits each role, and create separate resume versions to export.",
                 ],
                 [
-                  "What features are available today versus in development?",
-                  "The Resume Builder, Live Preview, Curated Themes, CSV editing, and PDF/HTML export are available now. AI editing and role-focused suggestions are in development.",
+                  "What tools are available right now?",
+                  "The Resume Builder, live preview, themes, optional CSV editing, and PDF/HTML export are available now. AI Tailor Chat and role-focused suggestions are in development.",
                 ],
                 [
-                  "Why does Vizify use a structured CSV foundation under the hood?",
-                  "Structured entries separate your experience from its visual layout. Update the data, change themes, prepare different project versions, or export a portable copy without being locked into one design.",
+                  "How does AI Tailor Chat improve my bullets without making things up?",
+                  "AI Tailor Chat is in development. It is designed to suggest edits grounded in your existing resume, show each change for review, and let you approve or reject it—never inventing experience or credentials.",
                 ],
                 [
-                  "Where is my resume data stored?",
+                  "Does Vizify promise a 100% ATS score or guaranteed interviews?",
+                  "No. Vizify cannot guarantee an ATS score, screening result, or interview. It helps you build a clear, structured resume, but hiring decisions depend on each employer and role.",
+                ],
+                [
+                  "Where is my resume saved, and do I need an account?",
                   "Unsynced work saves directly in your browser on this device. Sign in to save projects to your account and access them across devices. You can also export your resume as PDF or HTML.",
                 ],
               ].map(([question, answer], i) => (
@@ -1452,31 +1577,30 @@ export default function LaunchPage() {
         </section>
       </main>
 
-      <footer className="border-t border-[#edf0f5] bg-white px-[24px] py-[44px] font-[family-name:var(--font-plus-jakarta)] sm:px-[40px]">
-        <div className="mx-auto grid max-w-[1180px] gap-[32px] md:grid-cols-[2fr_repeat(3,1fr)]">
+      <footer className="border-t border-white/10 bg-black px-[24px] py-[44px] font-[family-name:var(--font-plus-jakarta)] text-white sm:px-[40px]">
+        <div className="mx-auto grid max-w-[1180px] gap-[32px] md:grid-cols-4">
           <div>
             <Link href="#top" aria-label="Vizify home" className="inline-flex">
-              <LandingLogo />
+              <LandingLogo onDark size="sm" />
             </Link>
-            <p className="mt-[12px] max-w-[260px] text-[13px] leading-6 text-[#697386]">
-              A local-first career workspace for building, editing, and exporting resumes—with
-              optional CSV editing and account-based project sync.
+            <p className="mt-[12px] max-w-[260px] text-[13px] leading-6 text-[#a6a6a6]">
+              A minimalist resume studio with live themes, portable data, and simple editing.
             </p>
-            <p className="mt-[8px] text-[12px] font-semibold text-[#697386]">vizify.dev</p>
+            <p className="mt-[8px] text-[12px] font-semibold text-[#a6a6a6]">vizify.dev</p>
           </div>
           {[
-            ["Workspace", ["Resume Builder", "AI Tailor Chat", "CSV Mode"]],
+            ["Workspace", ["Resume Builder", "Design & Themes"]],
             ["Overview", ["Product Tour", "How It Works", "FAQ"]],
             ["Resources", ["Privacy", "Terms of Use"]],
           ].map(([title, links]) => (
             <div key={String(title)}>
-              <h3 className="text-[13px] font-bold">{title}</h3>
-              <div className="mt-[10px] grid gap-[8px] text-[12px] text-[#697386]">
+              <h3 className="text-[13px] font-bold text-white">{title}</h3>
+              <div className="mt-[10px] grid gap-[8px] text-[12px] text-[#a6a6a6]">
                 {(links as string[]).map((link) => (
                   <Link
                     key={link}
                     href={link === "Resume Builder" ? "/editor" : (footerTargets[link] ?? "#top")}
-                    onClick={footerActions[link]}
+                    className="transition-colors hover:text-white"
                   >
                     {link}
                   </Link>
@@ -1485,7 +1609,7 @@ export default function LaunchPage() {
             </div>
           ))}
         </div>
-        <div className="mx-auto mt-[36px] flex max-w-[1180px] flex-col justify-between gap-[8px] border-t border-[#edf0f5] pt-[18px] text-[11px] text-[#697386] sm:flex-row">
+        <div className="mx-auto mt-[36px] flex max-w-[1180px] flex-col justify-between gap-[8px] border-t border-white/10 pt-[18px] text-[11px] text-[#a6a6a6] sm:flex-row">
           <span>Vizify Career Workspace</span>
           <span>Local-First · Structured CSV Portability</span>
           <span>© 2026 Vizify. All rights reserved.</span>

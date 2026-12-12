@@ -16,7 +16,7 @@ vi.mock("./templates.html", () => ({
     <template data-template="role"><!-- VALUE --></template>
     <template data-template="header"><!-- PHOTO --><!-- IDENTITY --><!-- CONTACTS --><!-- DECORATIONS --></template>
     <template data-template="identity"><!-- NAME --><!-- ROLE --></template>
-    <template data-template="article-default"><!-- HEADER --><!-- CONTACT_SECTION --><!-- BODY --></template>
+    <template data-template="article-default"><article class="resume"><!-- HEADER --><div class="r-body"><!-- CONTACT_SECTION --><!-- BODY --></div></article></template>
     <template data-template="contact-list"><!-- ITEMS --></template>
     <template data-template="contact-item"><!-- ICON --><!-- VALUE --></template>
     <template data-template="contact-section"><!-- NAME --><!-- ITEMS --></template>
@@ -62,12 +62,20 @@ describe("resume themes", () => {
   it("creates a stable preview document that accepts parent updates", () => {
     const document = buildResumePreviewDocument(".resume { color: red; }", "uiux");
 
+    expect(document).not.toContain('href="https://fonts.googleapis.com/');
+    expect(document).toContain('fontLink.href = "https://fonts.googleapis.com/');
     expect(document).toContain('id="resume-content"');
     expect(document).toContain('id="resume-styles"');
     expect(document).toContain('data-layout="uiux"');
     expect(document).toContain('window.addEventListener("message"');
     expect(document).toContain('event.data.type !== "vizify:resume-preview"');
+    expect(document).toContain('type: "vizify:resume-preview-ready"');
     expect(document).toContain('typeof event.data.css === "string"');
+    expect(document).toContain("#resume-content .resume .r-bullets");
+    expect(document).toContain("overflow-wrap: anywhere !important");
+    expect(document).toContain("event.data.fitToPage === true");
+    expect(document).toContain("fitResumeToPage(pageFit)");
+    expect(document).toContain("settings.pageHeight / scale");
     expect(document).toContain("prefers-reduced-motion: no-preference");
     expect(document).toContain('type: "vizify:resume-preview-height"');
     expect(document).toContain("ResizeObserver(reportHeight)");
@@ -108,10 +116,24 @@ describe("resume sample photos", () => {
 });
 
 describe("resume CSV headers", () => {
+  it("renders a blank resume page for a header-only blank canvas", () => {
+    const html = resumeToHtml("section,title,subtitle,date,details\n");
+
+    expect(html).toContain('<article class="resume">');
+  });
+
   it("renders a CSV with the standard header", () => {
     const html = resumeToHtml("section,title,subtitle,date,details\nName,Ada Lovelace,Engineer,,");
 
     expect(html).toContain("Ada Lovelace");
+  });
+
+  it("renders contact details once in the default layout", () => {
+    const html = resumeToHtml(`section,title,subtitle,date,details
+Name,Ada Lovelace,Engineer,,
+Contact,,,,ada@example.com`);
+
+    expect(html.match(/ada@example\.com/g)).toHaveLength(1);
   });
 
   it("adds a header to a section-based CSV with no header row", () => {

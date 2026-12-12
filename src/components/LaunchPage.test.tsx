@@ -1,15 +1,52 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import LaunchPage from "./LaunchPage";
 
+const mocks = vi.hoisted(() => ({
+  user: null as { id: string; email: string; user_metadata: Record<string, string> } | null,
+  listProjects: vi.fn(),
+}));
+
+vi.mock("@/app/hooks/useUser", () => ({
+  useUser: () => ({ user: mocks.user, loading: false }),
+}));
+
+vi.mock("@/lib/cloud", () => ({
+  listProjects: mocks.listProjects,
+}));
+
+beforeEach(() => {
+  mocks.user = null;
+  mocks.listProjects.mockReset().mockResolvedValue([]);
+});
+
 describe("Launch page interactions", () => {
+  it("shows the signed-in workspace header and project count", async () => {
+    mocks.user = {
+      id: "user-1",
+      email: "alex.morgan@vizify.dev",
+      user_metadata: { full_name: "Alex Morgan" },
+    };
+    mocks.listProjects.mockResolvedValue([{ id: "one" }, { id: "two" }, { id: "three" }]);
+    render(<LaunchPage />);
+
+    expect(await screen.findByRole("link", { name: /Workspace \(3\)/ })).toBeVisible();
+    expect(screen.getByText("AM")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open Studio" })).toHaveAttribute("href", "/editor");
+    expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/dashboard");
+    expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
+  });
+
   it("keeps the desktop and mobile navigation focused on the main sections", async () => {
     render(<LaunchPage />);
     const user = userEvent.setup();
+    const header = screen.getByRole("banner");
     const primaryNav = within(screen.getByRole("navigation", { name: "Primary" }));
 
+    expect(header).toHaveClass("bg-black", "text-white");
+    expect(screen.getByRole("link", { name: "Start Building Free" })).toHaveClass("bg-uber-black");
     expect(primaryNav.getByRole("link", { name: "Product" })).toHaveAttribute(
       "href",
       "#experience",
@@ -19,6 +56,10 @@ describe("Launch page interactions", () => {
       "#data-control",
     );
     expect(primaryNav.getByRole("link", { name: "FAQ" })).toHaveAttribute("href", "#faq");
+    expect(primaryNav.getByRole("link", { name: "Projects" })).toHaveAttribute(
+      "href",
+      "/sign-in?next=%2Fdashboard",
+    );
     expect(primaryNav.queryByRole("link", { name: "Features" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Open navigation menu" }));
@@ -29,6 +70,10 @@ describe("Launch page interactions", () => {
       "#data-control",
     );
     expect(mobileNav.getByRole("link", { name: "FAQ" })).toHaveAttribute("href", "#faq");
+    expect(mobileNav.getByRole("link", { name: "Projects" })).toHaveAttribute(
+      "href",
+      "/sign-in?next=%2Fdashboard",
+    );
   });
 
   it("keeps the landing page focused on the reference sections", () => {
@@ -44,35 +89,28 @@ describe("Launch page interactions", () => {
     expect(document.querySelector("#roadmap")).not.toBeInTheDocument();
   });
 
-  it("lists available workspace previews and opens AI Tailor Chat", async () => {
+  it("matches the dark footer navigation without unavailable AI or ATS links", () => {
     render(<LaunchPage />);
-    const user = userEvent.setup();
-    const footer = within(screen.getByRole("contentinfo"));
+    const footerElement = screen.getByRole("contentinfo");
+    const footer = within(footerElement);
     const workspaceHeading = footer.getByRole("heading", { name: "Workspace" });
     const workspace = within(workspaceHeading.parentElement as HTMLElement);
     const links = workspace.getAllByRole("link");
 
-    expect(links.map((link) => link.textContent)).toEqual([
-      "Resume Builder",
-      "AI Tailor Chat",
-      "CSV Mode",
-    ]);
+    expect(footerElement).toHaveClass("bg-black");
+    expect(links.map((link) => link.textContent)).toEqual(["Resume Builder", "Design & Themes"]);
     expect(workspace.getByRole("link", { name: "Resume Builder" })).toHaveAttribute(
       "href",
       "/editor",
     );
-    expect(workspace.getByRole("link", { name: "CSV Mode" })).toHaveAttribute(
+    expect(workspace.getByRole("link", { name: "Design & Themes" })).toHaveAttribute(
       "href",
-      "#data-control",
+      "#experience",
     );
-
-    await user.click(workspace.getByRole("link", { name: "AI Tailor Chat" }));
-    expect(screen.getByRole("tab", { name: "AI Tailor Chat" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    expect(screen.getByRole("group", { name: "Illustrative AI rewrite preview" })).toBeVisible();
-    expect(workspace.queryByRole("link", { name: "ATS Observer" })).not.toBeInTheDocument();
+    expect(workspace.queryByRole("link", { name: "CSV Mode" })).not.toBeInTheDocument();
+    expect(
+      footer.queryByRole("link", { name: /AI Tailor Chat|ATS Observer/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows the dark CTA card without an ATS Observer action", () => {
@@ -145,22 +183,26 @@ describe("Launch page interactions", () => {
     render(<LaunchPage />);
     const user = userEvent.setup();
     const dataControl = within(document.querySelector("#data-control") as HTMLElement);
-    const csvCard = dataControl.getByRole("article", { name: "Structured CSV Data" });
+    const csvCard = dataControl.getByRole("article", { name: "Select Highlights" });
     const productRow = within(csvCard).getByRole("checkbox", {
       name: "Include Product Analytics Intern in version",
     });
-    const formCard = dataControl
-      .getByText("Click any row in Node 2 to inspect it visually:")
-      .closest("article");
+    const formCard = dataControl.getByRole("article", { name: "Career Profile" });
 
-    expect(dataControl.getByText("Input")).toBeInTheDocument();
-    expect(dataControl.getByText("sync")).toBeInTheDocument();
-    expect(dataControl.getByText("render")).toBeInTheDocument();
-    expect(dataControl.getByText("Outputs")).toBeInTheDocument();
-    expect(formCard).not.toBeNull();
-    expect(csvCard).toHaveTextContent("3 / 4 rows active");
+    expect(
+      dataControl.getByRole("heading", {
+        name: /One career profile\.?\s*Every tailored resume\./,
+      }),
+    ).toBeInTheDocument();
+    expect(dataControl.getByText("Resume_Final_v7_SWE.pdf")).toBeInTheDocument();
+    expect(dataControl.getByText("Details")).toBeInTheDocument();
+    expect(dataControl.getByText("tailor")).toBeInTheDocument();
+    expect(dataControl.getByText("export")).toBeInTheDocument();
+    expect(dataControl.getByText("PDFs")).toBeInTheDocument();
+    expect(formCard).toHaveTextContent("Frontend Engineer");
+    expect(csvCard).toHaveTextContent("3 / 4 items included");
     expect(productRow).not.toBeChecked();
-    expect(within(csvCard).getByRole("link", { name: /Open CSV/ })).toHaveAttribute(
+    expect(within(csvCard).getByRole("link", { name: /Open Studio/ })).toHaveAttribute(
       "href",
       "/editor",
     );
@@ -169,8 +211,20 @@ describe("Launch page interactions", () => {
     expect(formCard).toHaveTextContent("CampusPulse Portal");
 
     await user.click(dataControl.getByRole("button", { name: /Product & Analytics/ }));
-    expect(csvCard).toHaveTextContent("3 / 4 rows active");
+    expect(csvCard).toHaveTextContent("3 / 4 items included");
     expect(productRow).toBeChecked();
+
+    const rolePresets = within(
+      dataControl.getByRole("navigation", { name: "Jump in with a role preset" }),
+    );
+    const engineerPreset = rolePresets.getByRole("link", { name: /Software Engineer/ });
+    expect(engineerPreset).toHaveAttribute("href", "/editor?profession=engineer");
+    expect(engineerPreset).toHaveClass("hover:bg-black", "hover:text-white");
+    expect(engineerPreset.querySelector("span")).toHaveClass("group-hover:text-white");
+    expect(rolePresets.getByRole("link", { name: /Business & Growth/ })).toHaveAttribute(
+      "href",
+      "/editor?profession=growth",
+    );
   });
 
   it("keeps the workspace form and tailored versions available without CSV, score, or prompt UI", async () => {
@@ -321,23 +375,24 @@ describe("Launch page interactions", () => {
   it("opens one FAQ answer at a time", async () => {
     render(<LaunchPage />);
     const user = userEvent.setup();
-    const codingQuestion = screen.getByRole("button", {
-      name: "Do I need to know CSV or coding to use Vizify?",
+    const tailoredResumesQuestion = screen.getByRole("button", {
+      name: "Can I create multiple tailored resumes from one profile?",
     });
     const featuresQuestion = screen.getByRole("button", {
-      name: "What features are available today versus in development?",
+      name: "What tools are available right now?",
     });
     const storageQuestion = screen.getByRole("button", {
-      name: "Where is my resume data stored?",
+      name: "Where is my resume saved, and do I need an account?",
     });
 
-    expect(codingQuestion).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText(/opens in a simple, visual form editor/)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /ATS score|Tailor Chat/ })).toHaveLength(2);
+    expect(tailoredResumesQuestion).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText(/Keep one master profile/)).toBeInTheDocument();
 
     await user.click(featuresQuestion);
     expect(featuresQuestion).toHaveAttribute("aria-expanded", "true");
-    expect(codingQuestion).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByText(/Resume Builder, Live Preview, Curated Themes/)).toBeInTheDocument();
+    expect(tailoredResumesQuestion).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByText(/Resume Builder, live preview, themes/)).toBeInTheDocument();
 
     await user.click(storageQuestion);
     expect(featuresQuestion).toHaveAttribute("aria-expanded", "false");

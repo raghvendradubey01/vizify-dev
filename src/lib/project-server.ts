@@ -1,0 +1,54 @@
+import type { CloudProject } from "@/lib/cloud";
+import { createClient } from "@/lib/supabase/server";
+import { toApi } from "@/lib/projects";
+import { cssKey, csvKey, getCsvIfExists, getCss, getPhoto, photoKey } from "@/lib/s3";
+
+const COLS = "id,name,view,csv,css,theme_id,updated_at,s3_key,s3_etag";
+
+export class ProjectReadError extends Error {
+  constructor(
+    message: string,
+    readonly status: 500 | 502,
+  ) {
+    super(message);
+    this.name = "ProjectReadError";
+  }
+}
+
+export async function readProjectForUser(
+  userId: string,
+  projectId: string,
+): Promise<CloudProject | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("projects")
+    .select(COLS)
+    .eq("id", projectId)
+    .eq("user_id", userId)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (error) {
+    console.error("project: lookup failed", error);
+    throw new ProjectReadError("Could not load project", 500);
+  }
+  if (!data) return null;
+
+  const key = data.s3_key ?? csvKey(userId, projectId);
+  try {
+    const [remoteCsv, remoteCss, photo] = await Promise.all([
+      getCsvIfExists(key),
+      getCss(cssKey(key)),
+      getPhoto(photoKey(key)),
+    ]);
+    return {
+      ...toApi(data),
+      csv: remoteCsv?.text ?? data.csv,
+      css: remoteCss ?? data.css,
+      photo,
+      etag: remoteCsv?.etag ?? data.s3_etag,
+    };
+  } catch (error) {
+    console.error("project: S3 load failed", error);
+    throw new ProjectReadError("Could not load project files", 502);
+  }
+}

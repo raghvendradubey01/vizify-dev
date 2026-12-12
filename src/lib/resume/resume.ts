@@ -67,10 +67,14 @@ export function resolveResumeThemeCss(
   themeId: string | null,
   fallbackCss: string,
 ): string {
-  if (themeId === "resume-studio" || themeId === "resume-pop") {
-    return themes.find((theme) => theme.id === DEFAULT_RESUME_THEME_ID)?.css ?? fallbackCss;
+  const defaultCss = themes.find((theme) => theme.id === DEFAULT_RESUME_THEME_ID)?.css;
+  if (themeId === "resume-studio" || themeId === "resume-pop" || themeId === "resume-classic") {
+    return defaultCss ?? fallbackCss;
   }
-  return themes.find((theme) => theme.id === themeId)?.css ?? fallbackCss;
+  return (
+    themes.find((theme) => theme.id === themeId)?.css ??
+    (fallbackCss.trim() ? fallbackCss : (defaultCss ?? fallbackCss))
+  );
 }
 
 /** True while the editor still holds one of our demo datasets (so swapping in another one is safe). */

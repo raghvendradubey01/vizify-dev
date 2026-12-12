@@ -184,7 +184,7 @@ export default function SimpleResumeForm({
           >
             Your content
             {activeTab === "content" && (
-              <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#284c3e]" />
+              <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#276ef1]" />
             )}
           </button>
           <button
@@ -200,7 +200,7 @@ export default function SimpleResumeForm({
           >
             Design &amp; layout
             {activeTab === "design" && (
-              <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#284c3e]" />
+              <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#276ef1]" />
             )}
           </button>
         </div>
@@ -215,7 +215,7 @@ export default function SimpleResumeForm({
         {showSectionGuide && (
           <nav
             aria-label="Resume content sections"
-            className="flex flex-wrap gap-2 border-b border-line bg-[#f8f9f6] p-3"
+            className="flex flex-wrap gap-2 border-b border-line bg-[#f6f6f6] p-3"
           >
             {[
               ["about", "About you"],
@@ -229,23 +229,23 @@ export default function SimpleResumeForm({
                 key={section}
                 type="button"
                 onClick={() => focusResumeSection(section)}
-                className="rounded-full border border-line bg-white px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-[#284c3e] hover:text-[#284c3e] focus-visible:outline-2 focus-visible:outline-[#284c3e]"
+                className="rounded-full border border-line bg-white px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-[#276ef1] hover:text-[#276ef1] focus-visible:outline-2 focus-visible:outline-[#276ef1]"
               >
                 {label}
               </button>
             ))}
           </nav>
         )}
-        <section className="rounded-xl border border-[#DCE5D5] bg-[#E9EFE4] p-4 sm:p-5">
+        <section className="rounded-xl border border-[#e2e2e2] bg-[#f6f6f6] p-4 sm:p-5">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-[12px] leading-[18px] text-[#4C6155]">
+              <p className="text-[12px] leading-[18px] text-[#545454]">
                 Tailored to your profession
               </p>
               <label className="mt-1 block">
                 <select
                   aria-label="Switch profession template"
-                  className="h-8 max-w-full cursor-pointer bg-transparent pr-2 text-[16px] font-semibold text-[#152C21] focus:outline-none"
+                  className="h-8 max-w-full cursor-pointer bg-transparent pr-2 text-[16px] font-semibold text-[#000000] focus:outline-none"
                   value={activeProfession}
                   onChange={(event) => {
                     const preset = PROFESSION_PRESETS.find(
@@ -269,7 +269,7 @@ export default function SimpleResumeForm({
             </div>
             <svg
               aria-hidden="true"
-              className="mt-1 size-4 shrink-0 text-[#2C4B3B]"
+              className="mt-1 size-4 shrink-0 text-[#276ef1]"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -280,10 +280,10 @@ export default function SimpleResumeForm({
               <path d="m18 16 4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16" />
             </svg>
           </div>
-          <p className="mt-2 flex items-start gap-2 text-[12px] leading-[18px] text-[#4C6155]">
+          <p className="mt-2 flex items-start gap-2 text-[12px] leading-[18px] text-[#545454]">
             <svg
               aria-hidden="true"
-              className="mt-0.5 size-3.5 shrink-0 text-[#234B39]"
+              className="mt-0.5 size-3.5 shrink-0 text-[#276ef1]"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -330,12 +330,12 @@ export default function SimpleResumeForm({
           />
         </div>
         <div className="flex items-center justify-between gap-3 px-1 pb-1">
-          <p className="text-[12px] text-[#66716B]">
+          <p className="text-[12px] text-[#757575]">
             Your changes appear in the preview instantly.
           </p>
           <button
             type="button"
-            className="inline-flex shrink-0 items-center gap-1 font-semibold text-[#152C21] transition-opacity hover:opacity-75"
+            className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-[#000000] transition-opacity hover:opacity-75"
             onClick={onManageSections}
           >
             <svg
@@ -370,6 +370,8 @@ export default function SimpleResumeForm({
             onResetStyle={onResetStyle}
             customCss={customCss}
             themes={themes}
+            previewName={data.profile.name}
+            previewTitle={data.profile.title}
           />
         ) : (
           <StyleSection
@@ -381,6 +383,8 @@ export default function SimpleResumeForm({
             customCss={customCss}
             themes={themes}
             mode={styleView}
+            previewName={data.profile.name}
+            previewTitle={data.profile.title}
           />
         )}
       </div>
@@ -396,7 +400,7 @@ export default function SimpleResumeForm({
               <input
                 autoFocus
                 aria-label="Find text"
-                className="mt-1 h-9 w-full rounded-[7px] border border-line px-3 text-sm text-ink outline-none focus:border-[#284c3e] focus:ring-2 focus:ring-[#284c3e]/20"
+                className="mt-1 h-9 w-full rounded-[7px] border border-line px-3 text-sm text-ink outline-none focus:border-[#276ef1] focus:ring-2 focus:ring-[#276ef1]/20"
                 value={searchText}
                 onChange={(event) => {
                   setSearchText(event.target.value);
@@ -415,7 +419,7 @@ export default function SimpleResumeForm({
                 Replace with
                 <input
                   aria-label="Replace with"
-                  className="mt-1 h-9 w-full rounded-[7px] border border-line px-3 text-sm text-ink outline-none focus:border-[#284c3e] focus:ring-2 focus:ring-[#284c3e]/20"
+                  className="mt-1 h-9 w-full rounded-[7px] border border-line px-3 text-sm text-ink outline-none focus:border-[#276ef1] focus:ring-2 focus:ring-[#276ef1]/20"
                   value={replaceText}
                   onChange={(event) => setReplaceText(event.target.value)}
                 />
@@ -437,7 +441,7 @@ export default function SimpleResumeForm({
                 )}
                 <button
                   type="button"
-                  className="rounded-[7px] bg-[#284c3e] px-3 py-2 text-sm font-semibold text-white"
+                  className="rounded-[7px] bg-[#276ef1] px-3 py-2 text-sm font-semibold text-white"
                   onClick={findNext}
                 >
                   Find next

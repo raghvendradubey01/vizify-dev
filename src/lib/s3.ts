@@ -65,6 +65,14 @@ export async function getCsv(Key: string) {
   const r = await s3.send(new GetObjectCommand({ Bucket: getBucket(), Key }));
   return { text: await r.Body!.transformToString(), etag: r.ETag! };
 }
+export async function getCsvIfExists(Key: string) {
+  try {
+    return await getCsv(Key);
+  } catch (e: unknown) {
+    if (isMissingS3Object(e)) return null;
+    throw e;
+  }
+}
 export async function getCss(Key: string): Promise<string | null> {
   try {
     const r = await s3.send(new GetObjectCommand({ Bucket: getBucket(), Key }));

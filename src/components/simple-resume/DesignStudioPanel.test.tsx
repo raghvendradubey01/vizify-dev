@@ -2,7 +2,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_RESUME_STYLE } from "@/lib/resume/form";
-import { RESUME_THEME_DEFS } from "@/lib/resume/resume";
+import { DEFAULT_RESUME_THEME_ID, RESUME_THEME_DEFS } from "@/lib/resume/resume";
 import DesignStudioPanel from "./DesignStudioPanel";
 
 describe("Design Studio", () => {
@@ -37,6 +37,10 @@ describe("Design Studio", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Select Margin resume theme" }));
     expect(onThemeChange).toHaveBeenCalledWith("resume-margin");
+    expect(onStyleChange).toHaveBeenCalledWith({
+      ...DEFAULT_RESUME_STYLE,
+      typography: "custom",
+    });
 
     fireEvent.change(screen.getByRole("combobox", { name: "Font family" }), {
       target: { value: "Source Serif 4" },
@@ -105,5 +109,45 @@ describe("Design Studio", () => {
 
     fireEvent.click(themeButton);
     expect(onThemeChange).not.toHaveBeenCalled();
+  });
+
+  it("offers Minimal, Editorial, and Modern style presets alongside layout themes", () => {
+    const onThemeChange = vi.fn();
+    const onStyleChange = vi.fn();
+
+    render(
+      <DesignStudioPanel
+        style={DEFAULT_RESUME_STYLE}
+        onStyleChange={onStyleChange}
+        themeId="resume-plain"
+        onThemeChange={onThemeChange}
+        onResetStyle={vi.fn()}
+        customCss={false}
+        themes={themes}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Select Plain resume theme" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Select Minimal resume style" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    expect(screen.getByRole("button", { name: "Select Modern resume style" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Select Plain resume theme" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Select Editorial resume style" }));
+    expect(onThemeChange).toHaveBeenCalledWith(DEFAULT_RESUME_THEME_ID);
+    expect(onStyleChange).toHaveBeenCalledWith({
+      ...DEFAULT_RESUME_STYLE,
+      typography: "editorial-pair",
+      headingFont: "Fraunces",
+      bodyFont: "Source Sans 3",
+    });
   });
 });

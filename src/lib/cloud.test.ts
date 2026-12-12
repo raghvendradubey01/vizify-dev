@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, isRetryableSaveFailure, ProjectConflictError, saveProject } from "./cloud";
+import {
+  ApiError,
+  duplicateProject,
+  isRetryableSaveFailure,
+  ProjectConflictError,
+  saveProject,
+} from "./cloud";
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -62,6 +68,72 @@ describe("saveProject", () => {
           photo: "data:image/jpeg;base64,abc=",
           overwrite: false,
         }),
+      }),
+    );
+  });
+
+  it("uses the supplied name when creating a project", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          id: "project-2",
+          name: "Software Engineer Resume",
+          view: "resume",
+          themeId: "resume-plain",
+          updatedAt: "2026-11-28T08:00:00.000Z",
+        }),
+        { status: 201, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    await saveProject(
+      undefined,
+      "resume",
+      "section,title,subtitle,date,details\n",
+      ".resume { color: black; }",
+      "resume-plain",
+      undefined,
+      undefined,
+      false,
+      "Software Engineer Resume",
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/projects",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          name: "Software Engineer Resume",
+          view: "resume",
+          csv: "section,title,subtitle,date,details\n",
+          css: ".resume { color: black; }",
+          themeId: "resume-plain",
+        }),
+      }),
+    );
+  });
+
+  it("sends a requested project name when cloning a resume", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          id: "project-3",
+          name: "Tailored Resume Copy — Stripe",
+          view: "resume",
+          themeId: "resume-classic",
+          updatedAt: "2026-11-28T08:00:00.000Z",
+        }),
+        { status: 201, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    await duplicateProject("project-1", "Tailored Resume Copy — Stripe");
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/projects/project-1/duplicate",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ name: "Tailored Resume Copy — Stripe" }),
       }),
     );
   });

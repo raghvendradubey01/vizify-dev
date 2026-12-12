@@ -1,6 +1,30 @@
 "use client";
 
 import type { NormalizedResumeStyleSettings } from "@/lib/resume/form";
+import { DEFAULT_RESUME_THEME_ID } from "@/lib/resume/resume";
+import { RESUME_TYPOGRAPHY_PRESETS } from "@/lib/resume/typography";
+
+type QuickStylePreset = Extract<
+  (typeof RESUME_TYPOGRAPHY_PRESETS)[number],
+  { id: "minimal" | "editorial-pair" | "modern-sans" }
+>;
+
+const quickStylePresets = RESUME_TYPOGRAPHY_PRESETS.filter(
+  (preset): preset is QuickStylePreset =>
+    preset.id === "minimal" || preset.id === "editorial-pair" || preset.id === "modern-sans",
+);
+type QuickStylePresetId = (typeof quickStylePresets)[number]["id"];
+
+const quickStyleNames: Record<QuickStylePresetId, string> = {
+  minimal: "Minimal",
+  "editorial-pair": "Editorial",
+  "modern-sans": "Modern",
+};
+const quickStyleDescriptions: Record<QuickStylePresetId, string> = {
+  minimal: "A clean canvas for technical careers.",
+  "editorial-pair": "Centered serif header with confident poise.",
+  "modern-sans": "Crisp structured rules and strong hierarchy.",
+};
 
 const themeDescriptions: Record<string, string> = {
   "resume-ledger": "A structured layout with clear, easy-to-scan sections.",
@@ -76,6 +100,8 @@ export default function DesignStudioPanel({
   onResetStyle,
   customCss,
   themes,
+  previewName = "Alex Morgan",
+  previewTitle = "SOFTWARE ENGINEER",
 }: {
   style: NormalizedResumeStyleSettings;
   onStyleChange: (style: NormalizedResumeStyleSettings) => void;
@@ -84,8 +110,16 @@ export default function DesignStudioPanel({
   onResetStyle: () => void;
   customCss: boolean;
   themes: Array<{ id: string; name: string; hint?: string }>;
+  previewName?: string;
+  previewTitle?: string;
 }) {
-  const selectedTheme = themes.find(({ id }) => id === themeId);
+  const selectedQuickStyle = quickStylePresets.find(
+    (preset) =>
+      style.typography === preset.id &&
+      style.headingFont === preset.headingFont &&
+      style.bodyFont === preset.bodyFont,
+  );
+  const selectedTheme = selectedQuickStyle ? undefined : themes.find(({ id }) => id === themeId);
   const hasLegacyInter = style.bodyFont === "Inter" || style.headingFont === "Inter";
   const selectedFont =
     fontFamilies.find((font) => font === style.bodyFont) ??
@@ -103,7 +137,7 @@ export default function DesignStudioPanel({
               key={theme.id}
               type="button"
               aria-label={`Select ${theme.name} resume theme`}
-              aria-pressed={themeId === theme.id}
+              aria-pressed={!selectedQuickStyle && themeId === theme.id}
               aria-disabled={customCss}
               title={
                 customCss
@@ -111,45 +145,122 @@ export default function DesignStudioPanel({
                   : (themeDescriptions[theme.id] ?? theme.hint ?? theme.name)
               }
               onClick={() => {
-                if (!customCss) onThemeChange(theme.id);
+                if (!customCss) {
+                  if (selectedQuickStyle) onStyleChange({ ...style, typography: "custom" });
+                  onThemeChange(theme.id);
+                }
               }}
               className={`min-w-0 rounded-lg border p-2 text-left transition-colors ${
-                themeId === theme.id
-                  ? "border-[#284c3e] bg-[#eef2eb]"
-                  : "border-line bg-[#f8f9f6] hover:border-[#284c3e]"
+                !selectedQuickStyle && themeId === theme.id
+                  ? "border-[#276ef1] bg-[#eff3fe]"
+                  : "border-line bg-[#f6f6f6] hover:border-[#276ef1]"
               }`}
             >
               <span
                 aria-hidden="true"
-                className={`flex h-[92px] flex-col gap-1 rounded border border-line bg-white p-2 ${
-                  theme.id === "resume-margin" ? "items-center" : "items-start"
+                className={`flex h-[92px] flex-col rounded-[5px] border border-line/80 bg-white p-[10px] ${
+                  theme.id === "resume-margin" || theme.id === "resume-plain"
+                    ? "items-center text-center"
+                    : "items-start"
                 }`}
               >
                 <span
-                  className="h-1 w-2/3 rounded-full"
+                  className="max-w-full truncate text-[10px] font-semibold leading-none text-ink"
+                  style={{ fontFamily: style.headingFont || "Georgia" }}
+                >
+                  {previewName || "Alex Morgan"}
+                </span>
+                <span className="mt-[3px] max-w-full truncate text-[5px] font-medium uppercase tracking-[0.08em] text-ink/55">
+                  {previewTitle || "SOFTWARE ENGINEER"}
+                </span>
+                <span
+                  className="mt-[6px] h-[3px] w-4/5 rounded-full"
                   style={{ backgroundColor: style.accent }}
                 />
-                <span className="h-[3px] w-1/2 rounded-full bg-ink/70" />
-                <span className="mt-1 h-px w-full bg-line" />
-                <span className="h-[3px] w-4/5 rounded-full bg-ink/40" />
-                <span className="h-px w-full bg-line" />
-                <span className="h-[3px] w-3/5 rounded-full bg-ink/40" />
+                <span className="mt-[7px] h-[3px] w-full rounded-full bg-[#dfe4e7]" />
+                <span className="mt-[5px] h-[3px] w-[76%] rounded-full bg-[#dfe4e7]" />
+                <span className="mt-[5px] h-[3px] w-[58%] rounded-full bg-[#dfe4e7]" />
               </span>
               <span className="mt-2 flex items-center justify-between gap-1">
                 <span className="truncate text-xs font-semibold text-ink">{theme.name}</span>
-                {themeId === theme.id && (
-                  <span aria-label="Selected" className="text-xs font-bold text-[#284c3e]">
+                {!selectedQuickStyle && themeId === theme.id && (
+                  <span aria-label="Selected" className="text-xs font-bold text-[#276ef1]">
                     ✓
                   </span>
                 )}
               </span>
             </button>
           ))}
+          {quickStylePresets.map((preset) => {
+            const selected =
+              style.typography === preset.id &&
+              style.headingFont === preset.headingFont &&
+              style.bodyFont === preset.bodyFont;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                aria-label={`Select ${quickStyleNames[preset.id]} resume style`}
+                aria-pressed={selected}
+                onClick={() => {
+                  if (!customCss) onThemeChange(DEFAULT_RESUME_THEME_ID);
+                  onStyleChange({
+                    ...style,
+                    typography: preset.id,
+                    headingFont: preset.headingFont,
+                    bodyFont: preset.bodyFont,
+                  });
+                }}
+                className={`min-w-0 rounded-lg border p-2 text-left transition-colors ${
+                  selected
+                    ? "border-[#276ef1] bg-[#eff3fe]"
+                    : "border-line bg-[#f6f6f6] hover:border-[#276ef1]"
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`flex h-[92px] flex-col rounded-[5px] border border-line/80 bg-white p-[10px] ${
+                    preset.id === "editorial-pair" ? "items-center" : "items-start"
+                  }`}
+                >
+                  <span
+                    className="max-w-full truncate text-[10px] font-semibold leading-none text-ink"
+                    style={{ fontFamily: preset.headingFont }}
+                  >
+                    {previewName || "Alex Morgan"}
+                  </span>
+                  <span className="mt-[3px] max-w-full truncate text-[5px] font-medium uppercase tracking-[0.08em] text-ink/55">
+                    {previewTitle || "SOFTWARE ENGINEER"}
+                  </span>
+                  <span
+                    className="mt-[6px] h-[3px] w-4/5 rounded-full"
+                    style={{ backgroundColor: style.accent }}
+                  />
+                  <span className="mt-[7px] h-[3px] w-full rounded-full bg-[#dfe4e7]" />
+                  <span className="mt-[5px] h-[3px] w-[76%] rounded-full bg-[#dfe4e7]" />
+                  <span className="mt-[5px] h-[3px] w-[58%] rounded-full bg-[#dfe4e7]" />
+                </span>
+                <span className="mt-2 block truncate text-xs font-semibold text-ink">
+                  {quickStyleNames[preset.id]}
+                </span>
+                <span className="mt-1 block min-h-8 text-[10px] leading-4 text-ink3">
+                  {quickStyleDescriptions[preset.id]}
+                </span>
+              </button>
+            );
+          })}
         </div>
         <p className="mt-2 text-xs text-ink3">
-          {selectedTheme
-            ? `${selectedTheme.name} · ${themeDescriptions[selectedTheme.id] ?? selectedTheme.hint ?? "A polished, print-ready resume layout."}`
-            : "Choose a resume theme."}
+          {[
+            selectedTheme
+              ? `${selectedTheme.name} · ${themeDescriptions[selectedTheme.id] ?? selectedTheme.hint ?? "A polished, print-ready resume layout."}`
+              : "",
+            selectedQuickStyle
+              ? `${quickStyleNames[selectedQuickStyle.id]} · ${quickStyleDescriptions[selectedQuickStyle.id]}`
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" · ") || "Choose a resume style."}
         </p>
         {customCss && (
           <p className="mt-2 text-xs text-ink3">
@@ -166,7 +277,7 @@ export default function DesignStudioPanel({
             Font family
             <select
               aria-label="Font family"
-              className="mt-2 h-12 w-full rounded-xl border border-line bg-white px-4 text-sm text-ink outline-none focus:border-[#284c3e] focus:ring-2 focus:ring-[#284c3e]/15"
+              className="mt-2 h-12 w-full rounded-xl border border-line bg-white px-4 text-sm text-ink outline-none focus:border-[#276ef1] focus:ring-2 focus:ring-[#276ef1]/15"
               value={selectedFont}
               onChange={(event) => {
                 const font =
@@ -193,7 +304,7 @@ export default function DesignStudioPanel({
             Body size
             <select
               aria-label="Body size"
-              className="mt-2 h-12 w-full rounded-xl border border-line bg-white px-4 text-sm text-ink outline-none focus:border-[#284c3e] focus:ring-2 focus:ring-[#284c3e]/15"
+              className="mt-2 h-12 w-full rounded-xl border border-line bg-white px-4 text-sm text-ink outline-none focus:border-[#276ef1] focus:ring-2 focus:ring-[#276ef1]/15"
               value={style.textSize}
               onChange={(event) =>
                 onStyleChange({ ...style, textSize: Number(event.target.value) })
@@ -210,7 +321,7 @@ export default function DesignStudioPanel({
             </select>
           </label>
         </div>
-        <div className="mt-4 rounded-2xl border border-[#E6E3D8] bg-[#F7F6F1] p-5">
+        <div className="mt-4 rounded-2xl border border-[#e2e2e2] bg-[#f6f6f6] p-5">
           <p className="text-lg font-semibold leading-7 text-ink">
             Good design gets out of the way.
           </p>
@@ -229,8 +340,8 @@ export default function DesignStudioPanel({
               onClick={() => onStyleChange({ ...style, fontWeight: weight })}
               className={`h-12 flex-1 rounded-xl border text-sm capitalize transition-colors ${
                 style.fontWeight === weight
-                  ? "border-[#284c3e] bg-[#e8eee5] font-semibold text-ink"
-                  : "border-line text-ink3 hover:bg-[#f8f9f6]"
+                  ? "border-[#276ef1] bg-[#eff3fe] font-semibold text-ink"
+                  : "border-line text-ink3 hover:bg-[#f6f6f6]"
               }`}
             >
               {weight[0].toUpperCase() + weight.slice(1)}
@@ -257,13 +368,13 @@ export default function DesignStudioPanel({
               onClick={() => onStyleChange({ ...style, accent: value })}
               className={`size-11 rounded-full border-2 border-white shadow-sm transition-shadow ${
                 style.accent === value
-                  ? "ring-2 ring-[#284c3e] ring-offset-1"
-                  : "hover:ring-1 hover:ring-[#284c3e]/50"
+                  ? "ring-2 ring-[#276ef1] ring-offset-1"
+                  : "hover:ring-1 hover:ring-[#276ef1]/50"
               }`}
               style={{ backgroundColor: value }}
             />
           ))}
-          <label className="relative flex h-11 cursor-pointer items-center gap-3 rounded-full border border-line px-4 text-sm text-ink transition-colors hover:border-[#284c3e]">
+          <label className="relative flex h-11 cursor-pointer items-center gap-3 rounded-full border border-line px-4 text-sm text-ink transition-colors hover:border-[#276ef1]">
             Custom
             <span
               aria-hidden="true"
@@ -311,7 +422,7 @@ export default function DesignStudioPanel({
                 className={`relative flex h-[80px] flex-col justify-end gap-1 overflow-hidden rounded-xl border p-3 transition-colors ${
                   style.paperStock === stock.id
                     ? "border-2 border-[#17392d] shadow-[inset_0_0_0_1px_white]"
-                    : "border-[#dedbd1] hover:border-[#284c3e]"
+                    : "border-[#e2e2e2] hover:border-[#276ef1]"
                 }`}
                 style={{
                   backgroundColor: stock.color,

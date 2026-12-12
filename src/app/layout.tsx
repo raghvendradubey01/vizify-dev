@@ -8,6 +8,9 @@ export const metadata: Metadata = {
   title: "Vizify — Your career deserves more than a resume",
   description:
     "Build a polished resume with guided forms, live preview, themes, and PDF or HTML export. CSV editing is optional.",
+  icons: {
+    icon: "/images/email-logo-mark.png",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

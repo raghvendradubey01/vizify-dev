@@ -405,6 +405,37 @@ Contact,,,,https://www.linkedin.com/in/jordan`);
     expect(legacyCss).toContain('--body-font: "Helvetica Neue", Arial, sans-serif;');
   });
 
+  it("applies the distinct Minimal, Editorial, and Modern resume layouts", () => {
+    const minimalCss = applyResumeStyle(".resume {}", {
+      ...DEFAULT_RESUME_STYLE,
+      typography: "minimal",
+    });
+    const editorialCss = applyResumeStyle(".resume {}", {
+      ...DEFAULT_RESUME_STYLE,
+      typography: "editorial-pair",
+    });
+    const modernCss = applyResumeStyle(".resume {}", {
+      ...DEFAULT_RESUME_STYLE,
+      typography: "modern-sans",
+    });
+
+    expect(minimalCss).toContain(
+      "html body .resume:not(.resume--graphic):not(.resume--uiux) .r-head {\n  display: block;",
+    );
+    expect(minimalCss).toContain("text-align: left");
+    expect(minimalCss).toContain("display: block !important");
+    expect(minimalCss).toContain("padding-left: 32px !important");
+    expect(minimalCss).toContain("grid-template-columns: repeat(2, max-content) !important;");
+    expect(minimalCss).toContain("justify-content: flex-start !important");
+    expect(minimalCss).toContain('content: " / ";');
+    expect(minimalCss).toContain("color: var(--accent) !important;");
+    expect(editorialCss).toContain("text-align: center !important");
+    expect(editorialCss).toContain("justify-content: center !important");
+    expect(modernCss).toContain("border-bottom: 1px solid var(--accent) !important");
+    expect(modernCss).toContain("border-top: 1px solid #dbe3eb");
+    expect(modernCss).toContain("border-bottom: 1px solid #dbe3eb");
+  });
+
   it("uses the Draft Vellum swatch color and graph-paper texture in the resume preview", () => {
     const css = applyResumeStyle(".resume {}", {
       ...DEFAULT_RESUME_STYLE,

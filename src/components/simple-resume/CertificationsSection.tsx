@@ -33,7 +33,7 @@ export default function CertificationsSection({
     <SectionCard title="Certifications" summary={getSummary(certifications)}>
       <div className="space-y-[10px]">
         {certifications.map((item, index) => (
-          <article key={item.id} className="flex items-end gap-3 border-b border-[#EFEFE9] pb-4">
+          <article key={item.id} className="flex items-end gap-3 border-b border-[#eeeeee] pb-4">
             <input
               aria-label="Certification name"
               className={fieldClass}
@@ -51,7 +51,7 @@ export default function CertificationsSection({
             <button
               type="button"
               aria-label="Remove certification"
-              className="mb-1.5 flex h-[43px] w-9 shrink-0 items-center justify-center rounded-md text-[#66716B] transition-colors hover:bg-[#F6F5EF] hover:text-red-700"
+              className="mb-1.5 flex h-[43px] w-9 shrink-0 items-center justify-center rounded-md text-[#757575] transition-colors hover:bg-[#F6F5EF] hover:text-red-700"
               onClick={() => onChange(certifications.filter((_, current) => current !== index))}
             >
               <svg

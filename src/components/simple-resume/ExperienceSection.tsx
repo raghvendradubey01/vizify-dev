@@ -141,7 +141,7 @@ export default function ExperienceSection({
               <button
                 type="button"
                 aria-label="Remove role"
-                className="mb-1.5 flex h-[43px] w-9 shrink-0 items-center justify-center rounded-md text-[#66716B] transition-colors hover:bg-[#F6F5EF] hover:text-red-700"
+                className="mb-1.5 flex h-[43px] w-9 shrink-0 items-center justify-center rounded-md text-[#757575] transition-colors hover:bg-[#F6F5EF] hover:text-red-700"
                 onClick={removeJob}
               >
                 <svg
@@ -165,7 +165,7 @@ export default function ExperienceSection({
               <button
                 type="button"
                 disabled={achievementDrafts[job.id] !== undefined}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E0DFD6] px-3 py-2 text-xs font-semibold text-[#152C21] transition-colors hover:bg-[#F6F5EF] disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E0DFD6] px-3 py-2 text-xs font-semibold text-[#000000] transition-colors hover:bg-[#F6F5EF] disabled:cursor-not-allowed disabled:opacity-50"
                 onClick={addAchievement}
               >
                 <svg
@@ -231,12 +231,12 @@ export default function ExperienceSection({
             <p>Strong measurable impact. Consider naming the core tools or systems used.</p>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-[12px] text-[#66716B]">
+            <span className="text-[12px] text-[#757575]">
               {activeIndex + 1} of {jobs.length} {jobs.length === 1 ? "role" : "roles"}
             </span>
             <button
               type="button"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E0DFD6] px-3 py-2 text-xs font-semibold text-[#152C21] transition-colors hover:bg-[#F6F5EF]"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E0DFD6] px-3 py-2 text-xs font-semibold text-[#000000] transition-colors hover:bg-[#F6F5EF]"
               onClick={addJob}
             >
               <svg
@@ -254,7 +254,7 @@ export default function ExperienceSection({
             </button>
           </div>
           {nextJob && (
-            <div className="flex items-center justify-between border-t border-[#EFEFE9] pt-3">
+            <div className="flex items-center justify-between border-t border-[#eeeeee] pt-3">
               <button
                 type="button"
                 aria-label="Previous role"
@@ -266,7 +266,7 @@ export default function ExperienceSection({
               <button
                 type="button"
                 aria-label={`Next role: ${nextJob.company || nextJob.role || "new role"}`}
-                className="rounded-lg px-3 py-2 text-xs font-semibold text-[#152C21] transition-colors hover:bg-[#F6F5EF]"
+                className="rounded-lg px-3 py-2 text-xs font-semibold text-[#000000] transition-colors hover:bg-[#F6F5EF]"
                 onClick={() => setSelectedIndex((activeIndex + 1) % jobs.length)}
               >
                 Next: {nextJob.company || nextJob.role || "New role"}
@@ -278,7 +278,7 @@ export default function ExperienceSection({
       {!job && (
         <button
           type="button"
-          className="rounded-lg border border-[#E0DFD6] px-3 py-2 text-xs font-semibold text-[#152C21] hover:bg-[#F6F5EF]"
+          className="rounded-lg border border-[#E0DFD6] px-3 py-2 text-xs font-semibold text-[#000000] hover:bg-[#F6F5EF]"
           onClick={addJob}
         >
           Add role

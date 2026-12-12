@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { currentUser } from "@/lib/session";
 import { toApi } from "@/lib/projects";
@@ -17,10 +18,21 @@ import {
 type Ctx = { params: Promise<{ id: string }> };
 const COLS = "id,name,view,csv,css,theme_id,updated_at";
 
-export async function POST(_: Request, { params }: Ctx) {
+export async function POST(req: Request, { params }: Ctx) {
   const user = await currentUser();
   if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
+
+  let duplicateName: string | undefined;
+  if (req.body) {
+    const body = await req.json().catch(() => null);
+    const parsed = z.object({ name: z.string().trim().min(1).max(100) }).safeParse(body);
+    if (!parsed.success) {
+      console.error("project duplicate: invalid input", parsed.error.flatten());
+      return Response.json({ error: "Invalid project name" }, { status: 400 });
+    }
+    duplicateName = parsed.data.name;
+  }
 
   const supabase = await createClient();
   const { data: src } = await supabase
@@ -55,7 +67,7 @@ export async function POST(_: Request, { params }: Ctx) {
     .from("projects")
     .insert({
       user_id: user.id,
-      name: `${src.name} (copy)`.slice(0, 100),
+      name: duplicateName ?? `${src.name} (copy)`.slice(0, 100),
       view: src.view,
       csv: sourceCsv,
       css: sourceCss,

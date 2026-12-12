@@ -12,10 +12,10 @@ describe("Simple resume skills section", () => {
     const input = screen.getByRole("textbox", { name: "Add a skill" });
     expect(input).toHaveClass(
       "rounded-lg",
-      "bg-[#FAF9F5]",
+      "bg-[#f6f6f6]",
       "text-[13.5px]",
       "font-normal",
-      "focus:border-[#152C21]",
+      "focus:border-black",
     );
 
     await userEvent.type(input, "Accessibility");

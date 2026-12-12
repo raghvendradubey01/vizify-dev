@@ -117,8 +117,8 @@ export default function SectionsPanel({
       aria-label="Sections"
       className="m-4 rounded-xl border border-[#e1e6dc] bg-white p-5 sm:p-6 min-[900px]:m-0 min-[900px]:flex-1"
     >
-      <div className="rounded-lg bg-[#eef2eb] p-4">
-        <p className="text-xs font-semibold text-[#284c3e]">
+      <div className="rounded-lg bg-[#eff3fe] p-4">
+        <p className="text-xs font-semibold text-[#276ef1]">
           Built for {data.profile.title || "your profession"}
         </p>
         <p className="mt-2 text-sm leading-6 text-ink3">
@@ -133,7 +133,7 @@ export default function SectionsPanel({
         </h2>
         <span className="text-xs font-medium text-ink3">{visibleCount} sections visible</span>
       </div>
-      <div className="mt-3 flex min-h-[70px] items-center justify-between rounded-xl border border-[#e1e0d7] bg-white px-4 py-3">
+      <div className="mt-3 flex min-h-[70px] items-center justify-between rounded-xl border border-[#e2e2e2] bg-white px-4 py-3">
         <div>
           <p className="text-sm font-semibold text-ink">Personal details</p>
           <p className="mt-0.5 text-xs text-ink3">Always at the top</p>
@@ -159,10 +159,10 @@ export default function SectionsPanel({
               }}
               className={`flex min-h-[70px] items-center gap-3 rounded-xl border px-3 py-3 transition-colors hover:border-[#b8cdb5] ${
                 draggedSection === id
-                  ? "border-line bg-[#f8f9f6] opacity-60"
+                  ? "border-line bg-[#f6f6f6] opacity-60"
                   : hidden
-                    ? "border-line bg-[#f8f9f6] opacity-70"
-                    : "border-[#e1e0d7] bg-white"
+                    ? "border-line bg-[#f6f6f6] opacity-70"
+                    : "border-[#e2e2e2] bg-white"
               }`}
             >
               <span
@@ -254,7 +254,7 @@ export default function SectionsPanel({
                   disabled={count === 0}
                   onClick={() => toggleSection(id)}
                   className={`relative h-6 w-11 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                    hidden ? "bg-[#d6d8d1]" : "bg-[#284c3e]"
+                    hidden ? "bg-[#cbcbcb]" : "bg-[#276ef1]"
                   }`}
                 >
                   <span
@@ -280,13 +280,13 @@ export default function SectionsPanel({
                 if (event.key === "Enter") addCustomSection();
               }}
               placeholder="Section title (e.g. Publications, Open Source, Speaking)"
-              className="min-w-0 flex-1 rounded-lg border border-line px-3 py-2 text-sm text-ink outline-none focus:border-[#284c3e]"
+              className="min-w-0 flex-1 rounded-lg border border-line px-3 py-2 text-sm text-ink outline-none focus:border-[#276ef1]"
             />
             <button
               type="button"
               disabled={!customTitle.trim()}
               onClick={addCustomSection}
-              className="rounded-lg bg-[#284c3e] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+              className="rounded-lg bg-[#276ef1] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
             >
               Add
             </button>
@@ -310,7 +310,7 @@ export default function SectionsPanel({
                 hiddenSections: [],
               })
             }
-            className="min-h-11 w-full rounded-xl border border-[#e1e0d7] px-3 py-2 text-sm font-medium text-ink hover:bg-[#f8f9f6]"
+            className="min-h-11 w-full rounded-xl border border-[#e2e2e2] px-3 py-2 text-sm font-medium text-ink hover:bg-[#f6f6f6]"
           >
             Reset to recommended
           </button>
@@ -320,7 +320,7 @@ export default function SectionsPanel({
           <button
             type="button"
             onClick={() => setAddingSection(true)}
-            className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#e1e0d7] px-3 py-2 text-sm font-medium text-ink hover:bg-[#f8f9f6]"
+            className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#e2e2e2] px-3 py-2 text-sm font-medium text-ink hover:bg-[#f6f6f6]"
           >
             <svg
               aria-hidden="true"
@@ -343,7 +343,7 @@ export default function SectionsPanel({
                 hiddenSections: [],
               })
             }
-            className="min-h-11 rounded-xl border border-[#e1e0d7] px-3 py-2 text-sm font-medium text-ink hover:bg-[#f8f9f6]"
+            className="min-h-11 rounded-xl border border-[#e2e2e2] px-3 py-2 text-sm font-medium text-ink hover:bg-[#f6f6f6]"
           >
             Reset to recommended
           </button>

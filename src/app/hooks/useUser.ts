@@ -10,14 +10,25 @@ export function useUser() {
 
   useEffect(() => {
     const supabase = createClient();
-    supabase.auth.getUser().then(({ data }) => {
+    let active = true;
+    let authStateRevision = 0;
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "INITIAL_SESSION") return;
+      authStateRevision += 1;
+      setUser(session?.user ?? null);
+      setLoading(false);
+    });
+    void supabase.auth.getUser().then(({ data }) => {
+      if (!active || authStateRevision > 0) return;
       setUser(data.user);
       setLoading(false);
     });
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_e, session) => setUser(session?.user ?? null));
-    return () => subscription.unsubscribe();
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   return { user, loading };
