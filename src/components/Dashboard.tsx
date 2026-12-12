@@ -4,15 +4,17 @@ import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { User } from "@supabase/supabase-js";
 import AuthButton from "@/components/AuthButton";
 import Button from "@/components/Button";
 import Logo from "@/components/Logo";
 import { useUser } from "@/app/hooks/useUser";
 import {
+  ApiError,
   deleteProject,
   duplicateProject,
   getProject,
-  listProjects,
+  listProjectsWithQuota,
   renameProject,
   saveProject,
   type CloudProject,
@@ -43,6 +45,9 @@ type Props = {
   onOpenProject?: (id: string) => void;
   openNewProjectOnLoad?: boolean;
   activeProjectId?: string;
+  initialUser?: User;
+  initialProjects?: CloudProject[];
+  initialLoadError?: string;
 };
 
 type SortOrder = "updated" | "name";
@@ -136,12 +141,15 @@ export default function Dashboard({
   onOpenProject,
   openNewProjectOnLoad = false,
   activeProjectId,
+  initialUser,
+  initialProjects,
+  initialLoadError = "",
 }: Props) {
   const router = useRouter();
-  const { user, loading: userLoading } = useUser();
-  const [projects, setProjects] = useState<CloudProject[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
+  const { user, loading: userLoading } = useUser(initialUser);
+  const [projects, setProjects] = useState<CloudProject[]>(initialProjects ?? []);
+  const [loading, setLoading] = useState(initialProjects === undefined);
+  const [loadError, setLoadError] = useState(initialLoadError);
   const [actionError, setActionError] = useState("");
   const [search, setSearch] = useState("");
   const [sortOrder, setSortOrder] = useState<SortOrder>("updated");
@@ -192,8 +200,8 @@ export default function Dashboard({
     if (userLoading || !user) return;
     let active = true;
 
-    listProjects()
-      .then((result) => {
+    listProjectsWithQuota()
+      .then(({ projects: result, projectLimit }) => {
         if (active) {
           setProjects(result);
           setLoadError("");
@@ -230,8 +238,24 @@ export default function Dashboard({
             void (async () => {
               const created: CloudProject[] = [];
               let migrationFailed = false;
+              let quotaReached = projectLimit !== null && result.length >= projectLimit;
+              let remainingSlots =
+                projectLimit === null ? Infinity : Math.max(0, projectLimit - result.length);
+              const showQuotaNotice = () => {
+                migrationFailed = true;
+                quotaReached = true;
+                if (active) {
+                  setMigrationNotice(
+                    `Your workspace has reached its ${projectLimit}-project limit. Delete a project to migrate the remaining guest drafts.`,
+                  );
+                }
+              };
               for (const guestProject of localGuestProjects) {
                 if (guestProject.cloudId) continue;
+                if (quotaReached || remainingSlots <= 0) {
+                  showQuotaNotice();
+                  break;
+                }
                 try {
                   const project = await saveProject(
                     undefined,
@@ -245,6 +269,7 @@ export default function Dashboard({
                     guestProject.name,
                   );
                   created.push(project);
+                  remainingSlots -= 1;
                   if (!saveGuestProject({ ...guestProject, cloudId: project.id })) {
                     migrationFailed = true;
                     setMigrationNotice(
@@ -253,19 +278,30 @@ export default function Dashboard({
                   }
                 } catch (error) {
                   migrationFailed = true;
-                  if (active) {
+                  if (
+                    error instanceof ApiError &&
+                    error.status === 403 &&
+                    error.message === "Project limit reached"
+                  ) {
+                    showQuotaNotice();
+                  } else if (active) {
                     setMigrationNotice(
                       error instanceof Error
                         ? `Could not migrate your guest project: ${error.message}`
                         : "Could not migrate your guest project.",
                     );
                   }
+                  if (quotaReached) break;
                 }
               }
               for (const view of draftViews) {
                 if (existingViews.has(view)) continue;
                 const draft = saved.work[view];
                 if (!draft?.csv && !draft?.css) continue;
+                if (quotaReached || remainingSlots <= 0) {
+                  showQuotaNotice();
+                  break;
+                }
                 try {
                   const project = await saveProject(
                     undefined,
@@ -277,16 +313,24 @@ export default function Dashboard({
                     view === "resume" ? saved.photo : undefined,
                   );
                   created.push(project);
+                  remainingSlots -= 1;
                   existingViews.add(view);
                 } catch (error) {
                   migrationFailed = true;
-                  if (active) {
+                  if (
+                    error instanceof ApiError &&
+                    error.status === 403 &&
+                    error.message === "Project limit reached"
+                  ) {
+                    showQuotaNotice();
+                  } else if (active) {
                     setMigrationNotice(
                       error instanceof Error
                         ? `Could not migrate your guest draft: ${error.message}`
                         : "Could not migrate your guest draft.",
                     );
                   }
+                  if (quotaReached) break;
                 }
               }
               if (active) {
@@ -917,7 +961,7 @@ export default function Dashboard({
             </Link>
           </div>
 
-          {loading ? (
+          {loading && initialProjects === undefined ? (
             <div className="space-y-[10px]" aria-label="Loading resumes">
               {[0, 1, 2].map((item) => (
                 <div
@@ -927,7 +971,7 @@ export default function Dashboard({
                 />
               ))}
             </div>
-          ) : loadError ? (
+          ) : loadError && initialProjects === undefined ? (
             <div className="rounded-[12px] border border-[#e2e2e2] bg-white p-4">
               <p role="alert" className="text-[13px] text-red-700">
                 {loadError}
@@ -944,6 +988,11 @@ export default function Dashboard({
             </div>
           ) : (
             <div className="space-y-[10px]">
+              {loadError && (
+                <p role="alert" className="text-[12px] text-red-700">
+                  Could not load resumes: {loadError}
+                </p>
+              )}
               {resumeProjects.map((project) => {
                 const profession =
                   PROFESSION_PRESETS.find((preset) =>
@@ -1001,7 +1050,8 @@ export default function Dashboard({
                       )}
                       <p className="mt-[3px] truncate text-[11px] text-[#757575]">
                         {accountName} <span className="mx-[3px]">·</span> {profession}
-                        <span className="mx-[3px]">·</span> {updated}
+                        <span className="mx-[3px]">·</span>{" "}
+                        <span suppressHydrationWarning>{updated}</span>
                       </p>
                     </div>
                     {editingProjectId === project.id ? (
@@ -1207,7 +1257,7 @@ export default function Dashboard({
                 key={preset.id}
                 type="button"
                 onClick={() => openNewProject("master", preset.id)}
-                className="group flex min-h-[84px] items-start justify-between rounded-[13px] border border-[#e2e2e2] bg-white px-[16px] py-[13px] transition-all hover:border-[#276ef1] hover:shadow-[0_8px_24px_-18px_rgba(14,29,21,0.5)]"
+                className="group flex min-h-[84px] cursor-pointer items-start justify-between rounded-[13px] border border-[#e2e2e2] bg-white px-[16px] py-[13px] transition-all hover:border-[#276ef1] hover:shadow-[0_8px_24px_-18px_rgba(14,29,21,0.5)]"
               >
                 <span>
                   <span
@@ -1289,7 +1339,7 @@ export default function Dashboard({
           </div>
         </div>
 
-        {loading ? (
+        {loading && initialProjects === undefined ? (
           <div
             className="mt-[32px] grid gap-[16px] sm:grid-cols-2 lg:grid-cols-3"
             aria-label="Loading projects"
@@ -1479,7 +1529,7 @@ export default function Dashboard({
                     <span className="mx-[6px]">·</span>
                     A4
                     <span className="mx-[6px]">·</span>
-                    {formatUpdatedAt(project.updatedAt)}
+                    <span suppressHydrationWarning>{formatUpdatedAt(project.updatedAt)}</span>
                   </p>
                 </div>
 
@@ -1778,7 +1828,10 @@ export default function Dashboard({
                                 {project.name}
                               </span>
                               <span className="mt-[3px] block text-[11px] text-[#757575]">
-                                {viewNames[project.view]} · {formatUpdatedAt(project.updatedAt)}
+                                {viewNames[project.view]} ·{" "}
+                                <span suppressHydrationWarning>
+                                  {formatUpdatedAt(project.updatedAt)}
+                                </span>
                               </span>
                             </span>
                             {sourceProjectId === project.id && (

@@ -48,6 +48,7 @@ const GUEST_PROJECTS_KEY = "vizify:guest-projects";
 const ACTIVE_GUEST_PROJECT_KEY = "vizify:active-guest-project";
 const RESUME_MODE_PREFIX = "vizify:resume:mode:";
 const RESUME_STYLE_PREFIX = "vizify:resume:style:";
+const RESUME_STYLE_VERSION = 2;
 
 export function listGuestProjects(): GuestProject[] {
   try {
@@ -189,7 +190,10 @@ export function restoreResumeMode(scope: string): ResumeEditorMode {
 
 export function persistResumeStyle(scope: string, style: ResumeStyleSettings): boolean {
   try {
-    localStorage.setItem(`${RESUME_STYLE_PREFIX}${scope}`, JSON.stringify(style));
+    localStorage.setItem(
+      `${RESUME_STYLE_PREFIX}${scope}`,
+      JSON.stringify({ ...style, styleVersion: RESUME_STYLE_VERSION }),
+    );
     return true;
   } catch {
     return false;
@@ -201,7 +205,16 @@ export function restoreResumeStyle(scope: string): NormalizedResumeStyleSettings
     const saved =
       localStorage.getItem(`${RESUME_STYLE_PREFIX}${scope}`) ??
       (scope === "draft" ? null : localStorage.getItem(`${RESUME_STYLE_PREFIX}draft`));
-    return saved ? normalizeResumeStyle(JSON.parse(saved)) : DEFAULT_RESUME_STYLE;
+    if (!saved) return DEFAULT_RESUME_STYLE;
+
+    const parsed: unknown = JSON.parse(saved);
+    const restored = normalizeResumeStyle(parsed);
+    const isLegacyDefault =
+      typeof parsed === "object" &&
+      parsed !== null &&
+      (!("styleVersion" in parsed) || parsed.styleVersion !== RESUME_STYLE_VERSION) &&
+      restored.textSize === 11;
+    return isLegacyDefault ? { ...restored, textSize: DEFAULT_RESUME_STYLE.textSize } : restored;
   } catch {
     return DEFAULT_RESUME_STYLE;
   }

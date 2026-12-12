@@ -44,7 +44,7 @@ const TEMPLATES = new Map(
 const RESUME_PREVIEW_SCRIPT = `<script>
 var content = document.getElementById("resume-content");
 var pageFit = null;
-function fitResumeToPage(settings) {
+function fitResumeToWidth(settings) {
   if (!content || !settings || !Number.isFinite(settings.pageWidth) || !Number.isFinite(settings.pageHeight)) return;
   var resume = content.querySelector(".resume");
   if (!resume) return;
@@ -55,12 +55,7 @@ function fitResumeToPage(settings) {
   resume.style.setProperty("max-width", settings.pageWidth + "px", "important");
   resume.style.setProperty("min-height", settings.pageHeight + "px", "important");
   var contentWidth = Math.max(resume.offsetWidth, resume.scrollWidth);
-  var contentHeight = Math.max(resume.offsetHeight, resume.scrollHeight);
-  var scale = Math.min(
-    1,
-    (settings.pageWidth * 0.985) / contentWidth,
-    (settings.pageHeight * 0.985) / contentHeight
-  );
+  var scale = Math.min(1, (settings.pageWidth * 0.985) / contentWidth);
   resume.style.zoom = String(scale);
   resume.style.setProperty("width", settings.pageWidth / scale + "px", "important");
   resume.style.setProperty("max-width", settings.pageWidth / scale + "px", "important");
@@ -70,6 +65,7 @@ function reportHeight() {
   requestAnimationFrame(function() {
     var page = content ? content.querySelector(".resume") : null;
     var pageHeight = page ? Math.ceil(page.getBoundingClientRect().height) : 0;
+    var pageScrollHeight = page ? Math.ceil(page.scrollHeight) : 0;
     var bottom = content ? content.getBoundingClientRect().bottom + window.scrollY : 0;
     var paddingTop = parseFloat(window.getComputedStyle(document.body).paddingTop) || 0;
     var paddingBottom = parseFloat(window.getComputedStyle(document.body).paddingBottom) || 0;
@@ -81,6 +77,7 @@ function reportHeight() {
       document.body.scrollHeight > document.body.clientHeight ? document.body.scrollHeight : 0;
     var height = Math.ceil(Math.max(
       pageHeight,
+      pageScrollHeight,
       bottom - paddingTop,
       content ? content.scrollHeight : 0,
       documentOverflow - paddingTop - paddingBottom,
@@ -97,7 +94,7 @@ if (content && window.ResizeObserver) {
 window.addEventListener("load", reportHeight);
 if (document.fonts && document.fonts.ready) {
   document.fonts.ready.then(function() {
-    if (pageFit) fitResumeToPage(pageFit);
+    if (pageFit) fitResumeToWidth(pageFit);
     reportHeight();
   });
 }
@@ -110,7 +107,7 @@ window.addEventListener("message", function(event) {
     fontLink.rel = "stylesheet";
     fontLink.href = ${JSON.stringify(RESUME_FONTS_URL)};
     fontLink.onload = function() {
-      if (pageFit) fitResumeToPage(pageFit);
+      if (pageFit) fitResumeToWidth(pageFit);
       reportHeight();
     };
     document.head.appendChild(fontLink);
@@ -166,9 +163,9 @@ window.addEventListener("message", function(event) {
   currentChildren.slice(nextChildren.length).forEach(function(child) {
     if (child.parentNode === content) content.removeChild(child);
   });
-  if (event.data.fitToPage === true) {
+  if (event.data.fitToWidth === true) {
     pageFit = event.data;
-    fitResumeToPage(pageFit);
+    fitResumeToWidth(pageFit);
   }
   reportHeight();
 });

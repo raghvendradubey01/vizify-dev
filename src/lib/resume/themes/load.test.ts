@@ -7,10 +7,10 @@ describe("resume theme registry", () => {
     const themes = loadResumeThemes();
 
     expect(themes.map(({ id, name, hint }) => [id, name, hint])).toEqual([
+      ["resume-plain", "Plain", "ATS-friendly"],
       ["resume-ledger", "Ledger", undefined],
       ["resume-margin", "Margin", undefined],
       ["resume-boardroom", "Boardroom", "ATS-friendly"],
-      ["resume-plain", "Plain", "ATS-friendly"],
     ]);
     expect(themes.find(({ id }) => id === DEFAULT_RESUME_THEME_ID)?.css).toContain(".resume {");
   });
@@ -23,6 +23,12 @@ describe("resume theme registry", () => {
       "@media screen {\n  html body .resume {\n    width: 100% !important;\n    max-width: none !important;",
     );
     expect(ledger?.css).toContain(".resume .r-head {\n  margin: 0;");
+  });
+
+  it("uses readable body text across all resume themes", () => {
+    for (const theme of loadResumeThemes()) {
+      expect(theme.css).toContain("font-size: 15px");
+    }
   });
 
   it("restores registered CSS and replaces retired themes with Plain", () => {

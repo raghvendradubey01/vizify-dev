@@ -128,7 +128,7 @@ export default function AuthButton({
                   setOpenMenu(false);
                   onOpenProjects();
                 }}
-                className="block w-full px-[14px] py-[10px] text-left text-[13px] text-ink transition-colors hover:bg-sunken focus-visible:bg-sunken focus-visible:outline-none"
+                className="block w-full cursor-pointer px-[14px] py-[10px] text-left text-[13px] text-ink transition-colors hover:bg-sunken focus-visible:bg-sunken focus-visible:outline-none"
               >
                 All projects{projectCount !== undefined ? ` (${projectCount})` : ""}
               </button>
@@ -141,7 +141,7 @@ export default function AuthButton({
                   setOpenMenu(false);
                   onQuickSwitch();
                 }}
-                className="block w-full px-[14px] py-[10px] text-left text-[13px] text-ink transition-colors hover:bg-sunken focus-visible:bg-sunken focus-visible:outline-none"
+                className="block w-full cursor-pointer px-[14px] py-[10px] text-left text-[13px] text-ink transition-colors hover:bg-sunken focus-visible:bg-sunken focus-visible:outline-none"
               >
                 Quick switch drawer
               </button>
@@ -150,14 +150,14 @@ export default function AuthButton({
               href={activeResumeHref}
               role="menuitem"
               onClick={() => setOpenMenu(false)}
-              className="block px-[14px] py-[10px] text-[13px] text-ink transition-colors hover:bg-sunken focus-visible:bg-sunken focus-visible:outline-none"
+              className="block cursor-pointer px-[14px] py-[10px] text-[13px] text-ink transition-colors hover:bg-sunken focus-visible:bg-sunken focus-visible:outline-none"
             >
               Open active resume
             </Link>
             <button
               type="button"
               role="menuitem"
-              className="w-full border-t border-line px-[14px] py-[10px] text-left text-[13px] font-medium text-red-600 transition-colors hover:bg-red-50 focus-visible:bg-red-50 focus-visible:outline-none"
+              className="w-full cursor-pointer border-t border-line px-[14px] py-[10px] text-left text-[13px] font-medium text-red-600 transition-colors hover:bg-red-50 focus-visible:bg-red-50 focus-visible:outline-none"
               onClick={async () => {
                 await supabase.auth.signOut();
                 setOpenMenu(false);

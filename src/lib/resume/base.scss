@@ -196,21 +196,21 @@ html.is-printing .resume {
   }
 }
 
-/* Shared by ALL themes: same body text size */
+/* Shared by ALL standard themes: slightly larger, consistent body text */
 html body .resume:not(.resume--graphic):not(.resume--uiux):not(.resume--executive) {
   .r-text,
   .r-sub,
   .r-bullets li,
   .r-list li,
   .r-skills li {
-    font-size: 14px !important;
+    font-size: 15px !important;
     line-height: 1.55 !important;
   }
   .r-title {
-    font-size: 14.5px !important;
+    font-size: 15.5px !important;
   }
   .r-date {
-    font-size: 13px !important;
+    font-size: 14px !important;
   }
 }
 

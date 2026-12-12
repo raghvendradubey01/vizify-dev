@@ -5,7 +5,7 @@ const LABEL: Record<SaveState, string> = {
   saving: "Saving…",
   saved: "✓ Saved",
   offline: "Offline · saved on this device",
-  failed: "Couldn't save · changes kept on this device",
+  failed: "Couldn't save",
   conflict: "Changed elsewhere",
 };
 
@@ -38,11 +38,7 @@ export default function SaveStatus({
       aria-live="polite"
       className={`whitespace-nowrap font-mono text-[12px] ${color}`}
     >
-      {state === "failed" && !retryable
-        ? "Couldn't save · we're looking into it"
-        : state === "saved"
-          ? savedLabel
-          : LABEL[state]}
+      {state === "saved" ? savedLabel : LABEL[state]}
       {state === "failed" && retryable && (
         <button type="button" onClick={onRetry} className="ml-2 underline">
           Retry

@@ -17,7 +17,7 @@ import Dashboard from "@/components/Dashboard";
 import EditorPane from "@/components/EditorPane";
 import ExportMenu from "@/components/ExportMenu";
 import { download, printHtml } from "@/lib/export";
-import { ChevronDownIcon, SaveIcon, UploadIcon } from "@/components/Icons";
+import { ChevronDownIcon, DownloadIcon, EyeIcon, SaveIcon, UploadIcon } from "@/components/Icons";
 import LegalFooter from "@/components/LegalFooter";
 import Logo from "@/components/Logo";
 import PhotoButton from "@/components/PhotoButton";
@@ -87,6 +87,7 @@ import {
   type Work,
 } from "@/lib/storage";
 import {
+  ApiError,
   isRetryableSaveFailure,
   ProjectConflictError,
   getProject,
@@ -318,8 +319,14 @@ export default function Playground({
   );
   const [photo, setPhoto] = useState(initialProject?.photo ?? "");
   const [candidateIndex, setCandidateIndex] = useState(0);
-  const [loaded, setLoaded] = useState(!requestedProjectId || Boolean(initialProject));
+  const [loaded, setLoaded] = useState(
+    (!requestedProjectId && !requestedGuestProjectId) || Boolean(initialProject),
+  );
   const [projectCount, setProjectCount] = useState<number | null>(null);
+  const [workspaceProjects, setWorkspaceProjects] = useState<{
+    userId: string;
+    projects: CloudProject[];
+  } | null>(null);
   const [status, setStatus] = useState<SaveState>(initialProject ? "saved" : "idle");
   const [retryableFailure, setRetryableFailure] = useState(false);
   const [projectLoadError, setProjectLoadError] = useState(initialProjectError);
@@ -341,17 +348,13 @@ export default function Playground({
   const [resumeStyle, setResumeStyle] =
     useState<NormalizedResumeStyleSettings>(DEFAULT_RESUME_STYLE);
   const [simpleMobilePreview, setSimpleMobilePreview] = useState(false);
-  const [simplePreviewBounds, setSimplePreviewBounds] = useState({
-    width: 0,
-    height: 0,
-  });
+  const [simplePreviewContentHeight, setSimplePreviewContentHeight] = useState(0);
   const [simplePreviewZoom, setSimplePreviewZoom] = useState(100);
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT);
   const [guestDraftBannerVisible, setGuestDraftBannerVisible] = useState(true);
   const [guestSession, setGuestSession] = useState({ mode: false, resolved: false });
   const [quickSwitchOpen, setQuickSwitchOpen] = useState(false);
   const previewFrameRef = useRef<HTMLIFrameElement>(null);
-  const simplePreviewCanvasRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const guestQueryMode = searchParams.get("guest") === "1";
   const forceGuestMode = guestQueryMode || guestSession.mode;
@@ -370,9 +373,12 @@ export default function Playground({
   useEffect(() => {
     if (!requestedProjectId || !userId) return;
     let active = true;
-    listProjects()
+    listProjects(userId)
       .then((projects) => {
-        if (active) setProjectCount(projects.length);
+        if (active) {
+          setProjectCount(projects.length);
+          setWorkspaceProjects({ userId, projects });
+        }
       })
       .catch((error) => {
         console.error("Could not load project count", error);
@@ -682,6 +688,7 @@ export default function Playground({
             photo: photoRef.current,
             updatedAt: new Date().toISOString(),
           });
+        setRetryableFailure(!saved);
         setStatus(saved ? "saved" : "failed");
         return;
       }
@@ -745,7 +752,8 @@ export default function Playground({
           setStatus("saved");
           setLoaded(true);
         } else {
-          const list = await listProjects();
+          const list = await listProjects(userId);
+          setWorkspaceProjects({ userId, projects: list });
           setProjectCount(list.length);
           const latest = new Map<View, CloudProject>();
           for (const project of list) {
@@ -1115,7 +1123,7 @@ export default function Playground({
           : persist(currentView, current.csv, current.css, themeIdRef.current ?? "") &&
             (currentView !== "resume" || savePhoto(photoRef.current));
       if (!saved) {
-        setRetryableFailure(false);
+        setRetryableFailure(true);
         setStatus("failed");
         return;
       }
@@ -1154,10 +1162,14 @@ export default function Playground({
   // Pull S3 changes when the tab regains focus and every 30 s (skipped while there are unsaved edits).
   useEffect(() => {
     if (!userId || !cloudReady || projectId) return;
+    let syncUnauthorized = false;
+    let syncInFlight = false;
     const pull = async () => {
+      if (syncUnauthorized || syncInFlight || userIdRef.current !== userId) return;
       const id = projectIds.current[view];
       if (!id || dirty.current[view]) return;
       const revision = revisions.current[view] ?? 0;
+      syncInFlight = true;
       try {
         const res = await syncProject(id, undefined, etags.current[view] ?? null);
         if (dirty.current[view] || (revisions.current[view] ?? 0) !== revision) return;
@@ -1169,8 +1181,12 @@ export default function Playground({
           if (res.etag) etags.current[view] = res.etag;
           if (res.updatedAt) updatedAts.current[view] = res.updatedAt;
         }
-      } catch {
-        // offline or S3 hiccup: try again next time
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          syncUnauthorized = true;
+        }
+      } finally {
+        syncInFlight = false;
       }
     };
     window.addEventListener("focus", pull);
@@ -1179,7 +1195,7 @@ export default function Playground({
       window.removeEventListener("focus", pull);
       clearInterval(timer);
     };
-  }, [userId, cloudReady, view, projectId, applyRemoteProject]);
+  }, [user, userId, cloudReady, view, projectId, applyRemoteProject]);
 
   function handleSignOut() {
     clearLocal();
@@ -1457,8 +1473,11 @@ export default function Playground({
 
   const simpleResumeMode = view === "resume" && resumeMode === "simple";
   const guestResumeMode =
-    simpleResumeMode && (forceGuestMode || (guestSession.resolved && !userId && !userLoading));
-  const guestHeaderPending = !guestSession.resolved && !guestQueryMode;
+    simpleResumeMode &&
+    loaded &&
+    (forceGuestMode || (guestSession.resolved && !userId && !userLoading));
+  const guestHeaderPending =
+    (!guestSession.resolved && !guestQueryMode) || Boolean(requestedGuestProjectId && !loaded);
   const guestResumeRole = parsedResume?.data?.profile.title?.trim();
   const guestResumePreset = PROFESSION_PRESETS.find(
     (preset) => preset.title.toLocaleLowerCase() === guestResumeRole?.toLocaleLowerCase(),
@@ -1482,27 +1501,8 @@ export default function Playground({
       : resumeStyle.orientation === "landscape"
         ? 816
         : 1056;
-  const simplePreviewPageCount = 1;
-  const simplePreviewWidthScale =
-    simplePreviewBounds.width > 0 ? simplePreviewBounds.width / simplePreviewPageWidth : 1;
-  const simplePreviewScale = (simplePreviewWidthScale * simplePreviewZoom) / 100;
-  const simplePreviewFitPageZoom =
-    simplePreviewBounds.width > 0 && simplePreviewBounds.height > 0
-      ? Math.max(
-          10,
-          Math.min(
-            100,
-            Math.floor(
-              (Math.min(
-                simplePreviewWidthScale,
-                simplePreviewBounds.height / simplePreviewPageHeight,
-              ) /
-                simplePreviewWidthScale) *
-                100,
-            ),
-          ),
-        )
-      : 100;
+  const simplePreviewFrameHeight = Math.max(simplePreviewPageHeight, simplePreviewContentHeight);
+  const simplePreviewScale = simplePreviewZoom / 100;
   const activeBuilderSection = resumeMode === "advanced" ? "advanced" : builderSection;
   const activeBuilderContent = resumeBuilderCopy[activeBuilderSection];
   const simplePreviewDocument = useMemo(() => buildResumePreviewDocument(""), []);
@@ -1515,7 +1515,7 @@ export default function Playground({
       html: simplePreviewHtml,
       css: resumePreviewCss,
       layout: resumeLayout,
-      fitToPage: true,
+      fitToWidth: true,
       pageWidth: simplePreviewPageWidth,
       pageHeight: simplePreviewPageHeight,
     }),
@@ -1529,29 +1529,27 @@ export default function Playground({
   );
 
   useLayoutEffect(() => {
-    if (!simpleResumeMode || !loaded) return;
-    const canvas = simplePreviewCanvasRef.current;
-    if (!canvas) return;
+    if (!simpleResumeMode) return;
 
-    function updateBounds() {
-      const currentCanvas = simplePreviewCanvasRef.current;
-      if (!currentCanvas) return;
-      const width = Math.max(0, currentCanvas.clientWidth - 32);
-      const height = Math.max(160, currentCanvas.clientHeight - 32);
-      setSimplePreviewBounds((current) =>
-        current.width === width && current.height === height ? current : { width, height },
-      );
+    function handlePreviewHeight(event: MessageEvent) {
+      const height = event.data?.height;
+      if (
+        event.source !== previewFrameRef.current?.contentWindow ||
+        event.data?.type !== "vizify:resume-preview-height" ||
+        typeof height !== "number" ||
+        !Number.isFinite(height) ||
+        height <= 0
+      ) {
+        return;
+      }
+
+      const nextHeight = Math.ceil(height);
+      setSimplePreviewContentHeight((current) => (current === nextHeight ? current : nextHeight));
     }
 
-    updateBounds();
-    const observer = new ResizeObserver(updateBounds);
-    observer.observe(canvas);
-    window.addEventListener("resize", updateBounds);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", updateBounds);
-    };
-  }, [loaded, simpleMobilePreview, simpleResumeMode]);
+    window.addEventListener("message", handlePreviewHeight);
+    return () => window.removeEventListener("message", handlePreviewHeight);
+  }, [simpleResumeMode]);
 
   useLayoutEffect(() => {
     if (!simpleResumeMode) return;
@@ -1627,7 +1625,7 @@ export default function Playground({
           photo: photoRef.current,
           updatedAt: new Date().toISOString(),
         });
-      setRetryableFailure(false);
+      setRetryableFailure(!saved);
       setStatus(saved ? "saved" : "failed");
       return;
     }
@@ -2008,10 +2006,12 @@ export default function Playground({
             {view === "resume" && (
               <button
                 type="button"
+                aria-label="Preview resume"
+                title="Preview"
                 onClick={() => setPreviewOpen(true)}
                 className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-[8px] border border-white/15 px-3 text-[13px] font-medium text-white/90 transition-colors hover:bg-white/10 hover:text-white"
               >
-                <span aria-hidden="true">◉</span>
+                <EyeIcon className="size-[18px]" />
                 Preview
               </button>
             )}
@@ -2026,12 +2026,8 @@ export default function Playground({
               HTML
             </button>
             <Button
-              variant="primary"
-              className={`h-9 shrink-0 rounded-[8px] px-4 text-[13px] ${
-                guestResumeMode
-                  ? "!bg-white !text-[#111111] hover:!bg-[#e9e9e9]"
-                  : "!bg-[#000000] !text-[#ffffff] hover:!bg-[#242424]"
-              }`}
+              variant="outline"
+              className="!h-11 !min-w-[150px] !shrink-0 !justify-center !gap-2 !rounded-[10px] !border-[#e2e2e2] !bg-white !px-5 !text-[14px] !font-semibold !text-[#111111] transition-colors hover:!bg-[#ededed]"
               onClick={() =>
                 printHtml(staticDoc(), {
                   fitResumeToPage: view === "resume",
@@ -2039,6 +2035,7 @@ export default function Playground({
                 })
               }
             >
+              <DownloadIcon />
               Export PDF
             </Button>
             {!simpleResumeMode && (
@@ -2137,6 +2134,10 @@ export default function Playground({
           defaultResumeCss={defaultResumeTheme?.css ?? ""}
           defaultResumeThemeId={defaultResumeTheme?.id ?? null}
           mode="panel"
+          initialUser={user}
+          initialProjects={
+            workspaceProjects?.userId === user.id ? workspaceProjects.projects : undefined
+          }
           activeProjectId={requestedProjectId ?? undefined}
           onClose={() => setQuickSwitchOpen(false)}
           onOpenProject={(id) => {
@@ -2354,6 +2355,14 @@ export default function Playground({
               ? "simple-resume-layout resume-fluid-shell mx-auto grid min-h-max min-w-0 w-full flex-1 grid-cols-1 items-start gap-4 min-[900px]:gap-6"
               : "flex min-h-0 min-w-0 flex-1 flex-col gap-[8px] overflow-y-auto lg:flex-row lg:gap-0 lg:overflow-hidden"
           }
+          data-preview-orientation={simpleResumeMode ? resumeStyle.orientation : undefined}
+          style={
+            simpleResumeMode
+              ? ({
+                  "--simple-preview-min-width": `${simplePreviewPageWidth + 32}px`,
+                } as React.CSSProperties)
+              : undefined
+          }
         >
           <div
             style={{ "--sidebar-w": `${sidebarWidth}px` } as React.CSSProperties}
@@ -2568,9 +2577,16 @@ export default function Playground({
                       LIVE PREVIEW
                     </span>
                     <span className="truncate text-[#757575]">
-                      {resumeStyle.paperSize === "Letter" ? "US Letter" : "A4"} ·{" "}
-                      {simplePreviewPageCount} {simplePreviewPageCount === 1 ? "page" : "pages"}
+                      {resumeStyle.paperSize === "Letter" ? "US Letter" : "A4"}
                     </span>
+                    {resumeStyle.columns === "single" && (
+                      <>
+                        <span aria-hidden="true" className="text-[#a0a0a0]">
+                          ·
+                        </span>
+                        <span className="shrink-0 font-medium text-[#16834d]">ATS-friendly</span>
+                      </>
+                    )}
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
                     <button
@@ -2596,10 +2612,10 @@ export default function Playground({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setSimplePreviewZoom(simplePreviewFitPageZoom)}
+                      onClick={() => setSimplePreviewZoom(100)}
                       className="rounded-md border border-[#e2e2e2] bg-white px-2.5 py-1 text-[11px] font-medium text-[#3d3d3d] hover:bg-[#f6f6f6]"
                     >
-                      Fit page
+                      Actual size
                     </button>
                     <span className="ml-1 inline-flex items-center gap-1.5 text-[#545454]">
                       <span aria-hidden="true" className="size-1.5 rounded-full bg-[#1f9d55]" />
@@ -2619,10 +2635,9 @@ export default function Playground({
             </div>
 
             <div
-              ref={simplePreviewCanvasRef}
               className={
                 simpleResumeMode
-                  ? "viz-scroll flex min-h-0 flex-1 justify-center overflow-auto bg-[#f6f6f6] p-4"
+                  ? `viz-scroll flex min-h-0 flex-1 overflow-auto bg-[#f6f6f6] py-4 ${simplePreviewPageWidth > 794 ? "px-0" : "px-2"}`
                   : "flex min-h-0 flex-1"
               }
             >
@@ -2645,14 +2660,14 @@ export default function Playground({
                 }}
                 className={
                   simpleResumeMode
-                    ? "mx-auto block min-w-0 self-start bg-white shadow-lg"
+                    ? "mx-auto block shrink-0 self-start bg-white shadow-lg"
                     : "min-h-0 flex-1 bg-white"
                 }
                 style={
                   simpleResumeMode
                     ? {
                         width: `${simplePreviewPageWidth}px`,
-                        height: `${simplePreviewPageHeight}px`,
+                        height: `${simplePreviewFrameHeight}px`,
                         zoom: simplePreviewScale,
                         transformOrigin: "top center",
                       }

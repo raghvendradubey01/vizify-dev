@@ -885,7 +885,7 @@ export default function LaunchPage() {
   useEffect(() => {
     if (!userId) return;
     let active = true;
-    listProjects()
+    listProjects(userId)
       .then((projects) => {
         if (active) setWorkspaceProjects({ userId, count: projects.length });
       })

@@ -32,9 +32,22 @@ export const CheckIcon = (p: SVGProps<SVGSVGElement>) => (
   </Icon>
 );
 
+export const EyeIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z" />
+    <circle cx="8" cy="8" r="2" />
+  </Icon>
+);
+
 export const UploadIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
     <path d="M8 10.5V2.5M4.5 6 8 2.5 11.5 6M2.5 10v3a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-3" />
+  </Icon>
+);
+
+export const DownloadIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M8 2.5v7M4.5 7 8 10.5 11.5 7M2.5 10.5v2.75a.75.75 0 0 0 .75.75h9.5a.75.75 0 0 0 .75-.75V10.5" />
   </Icon>
 );
 

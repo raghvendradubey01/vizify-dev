@@ -46,8 +46,9 @@ export const LEGACY_DEFAULT_RESUME_CSV = LEGACY_DEFAULT_BASE_CSV.replace(
     '"Designed and optimised a robotic control system, realizing a 12% performance improvement.|Coordinated testing and validation, ensuring compliance with industry standards.|Provided technical expertise, contributing to a 15% reduction in system failures."',
   );
 
-/** Dropdown order. Plain is the default (see DEFAULT_RESUME_THEME_ID). */
+/** Dropdown order. Plain is first and is the default (see DEFAULT_RESUME_THEME_ID). */
 export const RESUME_THEME_DEFS: ThemeDefinition[] = [
+  { id: "resume-plain", name: "Plain", directory: "plain", sample: D, hint: "ATS-friendly" },
   { id: "resume-ledger", name: "Ledger", directory: "ledger", sample: D },
   { id: "resume-margin", name: "Margin", directory: "margin", sample: D },
   {
@@ -57,7 +58,6 @@ export const RESUME_THEME_DEFS: ThemeDefinition[] = [
     sample: SAMPLE_EXECUTIVE,
     hint: "ATS-friendly",
   },
-  { id: "resume-plain", name: "Plain", directory: "plain", sample: D, hint: "ATS-friendly" },
 ];
 
 export const DEFAULT_RESUME_THEME_ID = "resume-plain";

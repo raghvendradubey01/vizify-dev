@@ -364,6 +364,13 @@ Contact,,,,https://www.linkedin.com/in/jordan`);
     );
   });
 
+  it("uses a slightly larger default body size in the live preview", () => {
+    const css = applyResumeStyle(".resume {}", DEFAULT_RESUME_STYLE);
+
+    expect(DEFAULT_RESUME_STYLE.textSize).toBe(12);
+    expect(css).toContain("--resume-text-size: 12pt;");
+  });
+
   it("overrides high-specificity theme font sizes with the selected text size", () => {
     const themeRule =
       "html body .resume:not(.resume--graphic):not(.resume--uiux):not(.resume--executive) .r-text";

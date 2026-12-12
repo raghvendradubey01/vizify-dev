@@ -12,6 +12,11 @@ export type CloudProject = {
   etag?: string | null;
 };
 
+export type ProjectsWithQuota = {
+  projects: CloudProject[];
+  projectLimit: number | null;
+};
+
 export type SyncResult = {
   status: "pushed" | "pulled" | "conflict" | "in-sync";
   csv?: string;
@@ -40,6 +45,8 @@ export class ApiError extends Error {
   }
 }
 
+const projectListRequests = new Map<string, Promise<CloudProject[]>>();
+
 export function isRetryableSaveFailure(error: unknown): boolean {
   if (error instanceof ProjectConflictError) return false;
   if (error instanceof ApiError) return error.status >= 500;
@@ -62,7 +69,22 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return res.status === 204 ? (undefined as T) : res.json();
 }
 
-export const listProjects = () => api<CloudProject[]>("/api/projects");
+export function listProjects(userId?: string): Promise<CloudProject[]> {
+  if (!userId) return api<CloudProject[]>("/api/projects");
+
+  const existing = projectListRequests.get(userId);
+  if (existing) return existing;
+
+  const request = api<CloudProject[]>("/api/projects").finally(() =>
+    projectListRequests.delete(userId),
+  );
+  projectListRequests.set(userId, request);
+  return request;
+}
+
+export function listProjectsWithQuota(): Promise<ProjectsWithQuota> {
+  return api<ProjectsWithQuota>("/api/projects?includeQuota=1");
+}
 export const getProject = (id: string) => api<CloudProject>(`/api/projects/${id}`);
 
 /** Creates a project or saves its editor files with an updated-at version check. */
