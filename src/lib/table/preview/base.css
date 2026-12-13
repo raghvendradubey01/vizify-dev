@@ -46,6 +46,7 @@ body {
 }
 
 .cssv-cell {
+  -webkit-appearance: none;
   appearance: none;
   display: block;
   width: max-content;

@@ -1,10 +1,15 @@
 "use client";
 
-import Editor from "@monaco-editor/react";
-import type { ReactNode } from "react";
+import dynamic from "next/dynamic";
+import { Component, type ReactNode } from "react";
 import { ChevronDownIcon } from "@/components/Icons";
 import { jetbrains } from "@/lib/fonts";
 import { defineEditorTheme, EDITOR_THEME } from "@/lib/monaco-theme";
+
+const Editor = dynamic(() => import("@monaco-editor/react"), {
+  ssr: false,
+  loading: () => <textarea className="h-full w-full p-3 font-mono text-sm" />,
+});
 
 const EDITOR_OPTIONS = {
   fontFamily: jetbrains.style.fontFamily,
@@ -39,6 +44,36 @@ type Props = {
   onToggle: () => void;
   onChange: (value: string) => void;
 };
+
+type EditorBoundaryProps = Pick<Props, "label" | "value" | "onChange"> & {
+  children: ReactNode;
+};
+
+class EditorBoundary extends Component<EditorBoundaryProps, { hasError: boolean }> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error) {
+    console.error("Monaco editor failed to load", error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <textarea
+          aria-label={`${this.props.label} editor`}
+          className="h-full w-full p-3 font-mono text-sm"
+          value={this.props.value}
+          onChange={(event) => this.props.onChange(event.currentTarget.value)}
+        />
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export default function EditorPane({
   label,
@@ -80,18 +115,19 @@ export default function EditorPane({
       </div>
       {!collapsed && (
         <div className="min-h-0 flex-1">
-          <Editor
-            theme={EDITOR_THEME}
-            language={language}
-            value={value}
-            beforeMount={defineEditorTheme}
-            onMount={(_, monaco) => {
-              // Re-measure once the web font has loaded so the cursor aligns with glyphs.
-              document.fonts.ready.then(() => monaco.editor.remeasureFonts());
-            }}
-            onChange={(v) => onChange(v ?? "")}
-            options={EDITOR_OPTIONS}
-          />
+          <EditorBoundary label={label} value={value} onChange={onChange}>
+            <Editor
+              theme={EDITOR_THEME}
+              language={language}
+              value={value}
+              beforeMount={defineEditorTheme}
+              onMount={(_, monaco) => {
+                document.fonts.ready.then(() => monaco.editor.remeasureFonts());
+              }}
+              onChange={(v) => onChange(v ?? "")}
+              options={EDITOR_OPTIONS}
+            />
+          </EditorBoundary>
         </div>
       )}
     </div>

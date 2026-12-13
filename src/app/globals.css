@@ -1,5 +1,47 @@
 @import "tailwindcss";
 
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    color-scheme: light;
+    scrollbar-gutter: stable;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+  }
+
+  img,
+  svg,
+  video {
+    display: block;
+    max-width: 100%;
+  }
+}
+
 :root {
   --uber-bg-primary: #ffffff;
   --uber-bg-secondary: #f6f6f6;
@@ -45,7 +87,8 @@
   --uber-duration-fast: 150ms;
   --uber-duration-base: 200ms;
   --uber-font-sans:
-    var(--font-plus-jakarta), "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    var(--font-plus-jakarta), "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial,
+    sans-serif;
   --uber-font-mono: var(--font-jetbrains), "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
   --uber-font-editorial: var(--font-fraunces), Georgia, serif;
 
@@ -171,11 +214,13 @@
 }
 
 body {
+  margin: 0;
   background: var(--sunken);
   color: var(--ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 @layer base {
@@ -273,6 +318,7 @@ body {
 
 .resume-layout-range {
   height: 16px;
+  -webkit-appearance: none;
   appearance: none;
   background: transparent;
   cursor: pointer;
@@ -294,6 +340,7 @@ body {
   width: 12px;
   height: 12px;
   margin-top: -4.5px;
+  -webkit-appearance: none;
   appearance: none;
   border: 0;
   border-radius: 50%;
@@ -340,6 +387,12 @@ body {
     linear-gradient(to right, rgb(37 99 235 / 20.4%) 1px, transparent 1px),
     linear-gradient(rgb(37 99 235 / 20.4%) 1px, transparent 1px);
   background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(
+    280px circle at var(--grid-x, 50%) var(--grid-y, 260px),
+    #000 0%,
+    rgb(0 0 0 / 32%) 45%,
+    transparent 75%
+  );
   mask-image: radial-gradient(
     280px circle at var(--grid-x, 50%) var(--grid-y, 260px),
     #000 0%,
@@ -557,10 +610,21 @@ body {
   }
 }
 
-@media (min-width: 1320px) {
+@media (min-width: 900px) {
   .simple-resume-layout[data-preview-orientation="portrait"] {
-    grid-template-columns: minmax(var(--simple-preview-min-width), 1.15fr) minmax(380px, 1fr);
+    grid-template-columns: minmax(0, 1.15fr) minmax(380px, 1fr);
     grid-template-rows: auto;
+  }
+
+  /*
+   * Landscape orientation: the page is wider than tall (1123×794 for A4).
+   * Side-by-side doesn't work at that width, so stack preview above form.
+   * The preview section uses order-1 and the form uses order-2, so stacking
+   * naturally puts the preview on top without reordering the DOM.
+   */
+  .simple-resume-layout[data-preview-orientation="landscape"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
   }
 }
 
@@ -571,6 +635,75 @@ body {
 @media (min-width: 1600px) {
   .resume-fluid-shell {
     max-width: 88vw;
+  }
+}
+
+/* ─── Skeleton: delayed reveal ───────────────────────────────────────────── */
+/*
+ * .skeleton-delayed keeps skeletons invisible for 150 ms.
+ * Pages that load faster than 150 ms (e.g. cached SSR) show real content
+ * directly — no flash of gray boxes at all.
+ */
+@keyframes viz-skeleton-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.skeleton-delayed {
+  opacity: 0;
+  animation: viz-skeleton-appear 180ms ease-out 150ms forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-delayed {
+    /* Still delay, but skip the fade to respect user preference. */
+    animation-duration: 1ms;
+  }
+}
+
+/* ─── Skeleton shimmer ───────────────────────────────────────────────────── */
+/* Uses transform: translateX so only compositing runs — no layout or paint. */
+@keyframes viz-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.viz-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--uber-bg-secondary, #eeeeee);
+}
+
+.viz-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 100%
+  );
+  animation: viz-shimmer 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viz-skeleton::after {
+    animation: none;
+    display: none;
+  }
+}
+
+/* ─── Focus ring utility ─────────────────────────────────────────────────── */
+@layer utilities {
+  .focus-ring {
+    @apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#276ef1];
   }
 }
 
@@ -595,4 +728,21 @@ body {
 
 .viz-scroll::-webkit-scrollbar-thumb:hover {
   background: #a1a1aa;
+}
+
+/* ─── Hero accent: register as a typed CSS property so it cross-fades (#10) */
+@property --hero-accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #276ef1;
+}
+
+.hero-accent-scope {
+  transition: --hero-accent 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-accent-scope {
+    transition: none;
+  }
 }

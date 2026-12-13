@@ -64,6 +64,7 @@ describe("printHtml", () => {
         ],
       },
       focus: vi.fn(),
+      addEventListener: vi.fn(),
       innerHeight: 1123,
       print,
     } as unknown as Window;
@@ -97,6 +98,11 @@ describe("printHtml", () => {
     expect(frame?.style.height).toBe("215.9mm");
     expect(resume.style.getPropertyPriority("width")).toBe("important");
     expect(document.title).toBe("resume");
+    expect(contentWindow.addEventListener).toHaveBeenCalledWith(
+      "afterprint",
+      expect.any(Function),
+      { once: true },
+    );
     expect(print).toHaveBeenCalledOnce();
 
     vi.runAllTimers();

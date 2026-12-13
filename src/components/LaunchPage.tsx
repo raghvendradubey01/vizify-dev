@@ -131,25 +131,13 @@ const DEMO_ACCENTS = [
 ] as const;
 const ORIGINAL_DEMO_BULLET =
   "Built reusable UI components and fixed frontend bugs for the analytics app.";
-const SUGGESTED_DEMO_BULLET =
-  "Architected a 34-component React + TypeScript UI library adopted across 4 product squads, cutting duplicate CSS and front-end defects.";
 
 function WorkspaceShortcutIcon({
   name,
   size = "large",
 }: {
   name:
-    | "resume"
-    | "spreadsheet"
-    | "shieldCheck"
-    | "csv"
-    | "projects"
-    | "roles"
-    | "jd"
-    | "ai"
-    | "ats"
-    | "pdf"
-    | "palette";
+    "resume" | "spreadsheet" | "shieldCheck" | "csv" | "projects" | "roles" | "jd" | "ats" | "pdf";
   size?: "tiny" | "small" | "large" | "tab";
 }) {
   return (
@@ -213,21 +201,6 @@ function WorkspaceShortcutIcon({
         <>
           <rect x="4" y="7" width="16" height="13" rx="2" />
           <path d="M9 7V5h6v2M4 12h16M10 12v2h4v-2" />
-        </>
-      )}
-      {name === "ai" && (
-        <>
-          <path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" />
-          <path d="M20 2v4M22 4h-4" />
-        </>
-      )}
-      {name === "palette" && (
-        <>
-          <path d="M12 22a1 1 0 0 1 0-20 10 8 0 0 1 0 16h-.5a2.5 2.5 0 0 1-2.5-2.5v-.5a2 2 0 0 0-2-2H6a4 4 0 0 1-4-4" />
-          <circle cx="7.5" cy="10.5" r=".5" fill="currentColor" />
-          <circle cx="10.5" cy="7.5" r=".5" fill="currentColor" />
-          <circle cx="15" cy="7.5" r=".5" fill="currentColor" />
-          <circle cx="16.5" cy="12" r=".5" fill="currentColor" />
         </>
       )}
       {name === "ats" && (
@@ -339,7 +312,6 @@ function WorkspaceDemo({
 }) {
   const [view, setView] = useState<"Master Resume" | "Tailored Versions">("Master Resume");
   const [selectedVersion, setSelectedVersion] = useState(0);
-  const [applied, setApplied] = useState(false);
   const [profile, setProfile] = useState({
     name: "Ananya Sharma",
     role: "Frontend Software Engineer",
@@ -349,13 +321,6 @@ function WorkspaceDemo({
   });
   const updateProfile = (key: keyof typeof profile, value: string) => {
     setProfile((current) => ({ ...current, [key]: value }));
-    if (key === "experience") setApplied(false);
-  };
-  const toggleRewrite = () => {
-    const nextApplied = !applied;
-    updateProfile("experience", nextApplied ? SUGGESTED_DEMO_BULLET : ORIGINAL_DEMO_BULLET);
-    setApplied(nextApplied);
-    setView("Master Resume");
   };
   const orbitActions = [
     {
@@ -383,19 +348,6 @@ function WorkspaceDemo({
       active: view === "Master Resume",
       activeAppearance: "",
       onClick: () => setView("Master Resume"),
-    },
-    {
-      label: "AI",
-      accessibleName: "Toggle AI bullet rewrite",
-      title: "Apply honest AI bullet rewrite",
-      icon: "ai",
-      position: "-right-9 top-[72px]",
-      rotation: "rotate-[6deg]",
-      shape: "rounded-2xl",
-      appearance: "border-zinc-200/90 bg-white text-indigo-600",
-      active: applied,
-      activeAppearance: "",
-      onClick: toggleRewrite,
     },
   ] as const;
 
@@ -863,7 +815,6 @@ export default function LaunchPage() {
   const [selectedCsvRow, setSelectedCsvRow] = useState(0);
   const [enabledCsvRows, setEnabledCsvRows] = useState<string[]>(careerVersions[0].rows);
   const [activeCareerVersion, setActiveCareerVersion] = useState(0);
-  const [workspaceTab, setWorkspaceTab] = useState<"build" | "ai">("build");
   const { user } = useUser();
   const userId = user?.id;
   const projectsHref = user ? "/dashboard" : "/sign-in?next=%2Fdashboard";
@@ -971,63 +922,79 @@ export default function LaunchPage() {
           <MenuIcon />
         </button>
 
-        {menuOpen && (
-          <nav
-            aria-label="Mobile navigation"
-            className="absolute right-[16px] top-[58px] w-[calc(100%-32px)] max-w-[240px] rounded-[12px] border border-white/15 bg-[#111] p-[10px] text-white shadow-[0_16px_40px_rgba(24,24,27,0.12)] sm:right-[40px]"
-          >
-            <div className="grid gap-[3px]">
-              {[
-                ["Product", "#experience"],
-                ["How It Works", "#data-control"],
-                ["FAQ", "#faq"],
-                ["Projects", projectsHref],
-              ].map(([label, target]) => (
+        {/*
+          Keep the drawer mounted; animate grid-template-rows + opacity so links
+          are hidden from keyboard/AT when closed via aria-hidden + inert.
+        */}
+        <div
+          aria-hidden={!menuOpen}
+          inert={!menuOpen}
+          className={`absolute right-[16px] top-[58px] z-50 grid w-[calc(100%-32px)] max-w-[240px] transition-[grid-template-rows,opacity] duration-200 ease-out motion-safe:transition-[grid-template-rows,opacity] sm:right-[40px] md:hidden ${
+            menuOpen
+              ? "grid-rows-[1fr] opacity-100"
+              : "pointer-events-none grid-rows-[0fr] opacity-0"
+          }`}
+        >
+          <div className="overflow-hidden">
+            <nav
+              aria-label="Mobile navigation"
+              className={`rounded-[12px] border border-white/15 bg-[#111] p-[10px] text-white shadow-[0_16px_40px_rgba(24,24,27,0.12)] transition-transform duration-200 ease-out motion-safe:transition-transform ${
+                menuOpen ? "translate-y-0" : "-translate-y-2"
+              }`}
+            >
+              <div className="grid gap-[3px]">
+                {[
+                  ["Product", "#experience"],
+                  ["How It Works", "#data-control"],
+                  ["FAQ", "#faq"],
+                  ["Projects", projectsHref],
+                ].map(([label, target]) => (
+                  <Link
+                    key={label}
+                    href={target}
+                    className="rounded-[8px] px-[12px] py-[10px] text-[14px] font-medium text-white/85 hover:bg-white/10"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    {label}
+                  </Link>
+                ))}
+              </div>
+              <div className="mt-[8px] flex gap-[8px] border-t border-white/15 pt-[10px]">
+                {user && (
+                  <Link
+                    href="/dashboard"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex-1 rounded-[8px] border border-white/15 px-[10px] py-[9px] text-center text-[13px] font-semibold"
+                  >
+                    Workspace{projectCount !== null ? ` (${projectCount})` : ""}
+                  </Link>
+                )}
+                {!user && (
+                  <Link
+                    href="/sign-in?next=%2Fdashboard"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex-1 rounded-[8px] border border-white/20 px-[10px] py-[9px] text-center text-[13px] font-semibold"
+                  >
+                    Sign in
+                  </Link>
+                )}
                 <Link
-                  key={label}
-                  href={target}
-                  className="rounded-[8px] px-[12px] py-[10px] text-[14px] font-medium text-white/85 hover:bg-white/10"
+                  href="/editor"
                   onClick={() => setMenuOpen(false)}
+                  className="flex-1 rounded-[8px] bg-white px-[10px] py-[9px] text-center text-[13px] font-semibold text-black"
                 >
-                  {label}
+                  {user ? "Open Studio" : "Get Started"}
                 </Link>
-              ))}
-            </div>
-            <div className="mt-[8px] flex gap-[8px] border-t border-white/15 pt-[10px]">
-              {user && (
-                <Link
-                  href="/dashboard"
-                  onClick={() => setMenuOpen(false)}
-                  className="flex-1 rounded-[8px] border border-white/15 px-[10px] py-[9px] text-center text-[13px] font-semibold"
-                >
-                  Workspace{projectCount !== null ? ` (${projectCount})` : ""}
-                </Link>
-              )}
-              {!user && (
-                <Link
-                  href="/sign-in?next=%2Fdashboard"
-                  onClick={() => setMenuOpen(false)}
-                  className="flex-1 rounded-[8px] border border-white/20 px-[10px] py-[9px] text-center text-[13px] font-semibold"
-                >
-                  Sign in
-                </Link>
-              )}
-              <Link
-                href="/editor"
-                onClick={() => setMenuOpen(false)}
-                className="flex-1 rounded-[8px] bg-white px-[10px] py-[9px] text-center text-[13px] font-semibold text-black"
-              >
-                {user ? "Open Studio" : "Get Started"}
-              </Link>
-            </div>
-          </nav>
-        )}
+              </div>
+            </nav>
+          </div>
+        </div>
         <ScrollProgressBar />
       </header>
 
       <main className="font-[family-name:var(--font-plus-jakarta)]">
         <section
-          className="vizify-hero-grid relative overflow-hidden bg-[#fafafa] px-[16px] pb-[96px] pt-[80px] text-center font-[family-name:var(--font-plus-jakarta)] sm:px-[40px]"
+          className="vizify-hero-grid hero-accent-scope relative overflow-hidden bg-[#fafafa] px-[16px] pb-[96px] pt-[80px] text-center font-[family-name:var(--font-plus-jakarta)] sm:px-[40px]"
           style={{ "--hero-accent": `${heroAccent}14` } as React.CSSProperties}
           onPointerMove={(event) => {
             const bounds = event.currentTarget.getBoundingClientRect();
@@ -1053,8 +1020,8 @@ export default function LaunchPage() {
               more than a resume.
             </h1>
             <p className="mx-auto mt-[22px] max-w-[560px] text-[16px] leading-[1.55] text-[#545454] sm:text-[18px]">
-              One career profile that connects your experience, honest AI rewrites, ATS checks, and
-              role-specific tailoring—ready to export cleanly whenever opportunity knocks.
+              One career profile that connects your experience, ATS checks, and role-specific
+              tailoring—ready to export cleanly whenever opportunity knocks.
             </p>
             <div className="mt-[30px] flex flex-col items-center justify-center gap-[12px] sm:flex-row">
               <Link
@@ -1088,110 +1055,10 @@ export default function LaunchPage() {
                   Everything you need in one workspace.
                 </h2>
               </div>
-              <div
-                role="tablist"
-                aria-label="Vizify workspace tools"
-                className="no-scrollbar flex max-w-full shrink-0 items-center gap-1 overflow-x-auto rounded-xl border border-zinc-200 bg-zinc-100 p-1 self-start lg:self-auto"
-              >
-                <button
-                  id="workspace-tab-build"
-                  type="button"
-                  role="tab"
-                  aria-selected={workspaceTab === "build"}
-                  aria-controls="workspace-panel-build"
-                  onClick={() => setWorkspaceTab("build")}
-                  className={`inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-[13px] font-medium transition-colors ${
-                    workspaceTab === "build"
-                      ? "bg-white font-semibold text-zinc-950 shadow-2xs"
-                      : "text-zinc-600 hover:text-zinc-950"
-                  }`}
-                >
-                  <WorkspaceShortcutIcon name="palette" size="tab" />
-                  Build &amp; Style
-                </button>
-                <button
-                  id="workspace-tab-ai"
-                  type="button"
-                  role="tab"
-                  aria-selected={workspaceTab === "ai"}
-                  aria-controls="workspace-panel-ai"
-                  onClick={() => setWorkspaceTab("ai")}
-                  className={`inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-[13px] font-medium transition-colors ${
-                    workspaceTab === "ai"
-                      ? "bg-white font-semibold text-zinc-950 shadow-2xs"
-                      : "text-zinc-600 hover:text-zinc-950"
-                  }`}
-                >
-                  <WorkspaceShortcutIcon name="ai" size="tab" />
-                  AI Tailor Chat
-                </button>
-              </div>
             </div>
 
-            <div
-              id="workspace-panel-build"
-              role="tabpanel"
-              aria-labelledby="workspace-tab-build"
-              hidden={workspaceTab !== "build"}
-              className={`mt-8 ${workspaceTab === "build" ? "block" : "hidden"}`}
-            >
+            <div className="mt-8">
               <CreateCardDemo />
-            </div>
-            <div
-              id="workspace-panel-ai"
-              role="tabpanel"
-              aria-labelledby="workspace-tab-ai"
-              hidden={workspaceTab !== "ai"}
-              className={`mx-auto mt-[30px] max-w-[1152px] ${
-                workspaceTab === "ai" ? "block" : "hidden"
-              }`}
-            >
-              <div className="grid min-h-[336px] overflow-hidden rounded-[16px] border border-[#27272a] bg-[#0b0c10] text-white lg:grid-cols-[5fr_7fr]">
-                <div className="flex flex-col justify-between gap-[24px] border-b border-white/10 p-[24px] sm:p-[32px] lg:border-b-0 lg:border-r">
-                  <p className="w-fit rounded-[8px] border border-white/10 bg-white/[0.04] px-[12px] py-[6px] text-[12px] font-semibold">
-                    <WorkspaceShortcutIcon name="ai" size="small" /> AI Tailor Chat
-                  </p>
-                  <h3 className="max-w-[280px] text-[17px] font-bold leading-[1.4] tracking-[-0.025em] sm:text-[18px]">
-                    Honest AI rewrites with posting receipts.
-                  </h3>
-                  <p className="max-w-[330px] text-[11px] leading-[1.55] text-[#d0d1d6]">
-                    Preview the planned flow: paste a job description, review a rewrite grounded in
-                    your resume, and approve each line before use.
-                  </p>
-                  <button
-                    type="button"
-                    disabled
-                    aria-label="Open AI Tailor Chat (in development)"
-                    className="inline-flex h-[34px] w-fit cursor-not-allowed items-center gap-[8px] rounded-[6px] bg-white px-[13px] text-[10px] font-semibold text-[#111318] opacity-90"
-                  >
-                    Open AI Tailor Chat
-                    <ArrowIcon />
-                  </button>
-                </div>
-
-                <div
-                  role="group"
-                  aria-label="Illustrative AI rewrite preview"
-                  className="flex items-center p-[24px] sm:p-[32px]"
-                >
-                  <div className="w-full overflow-hidden rounded-[10px] border border-white/15 bg-[#101115]">
-                    <div className="flex items-center gap-[8px] border-b border-white/10 px-[13px] py-[12px] font-mono text-[10px] text-[#e2e3e8]">
-                      <span className="text-[#8ea9ff]">✳</span>
-                      Tighten Kestrel Analytics bullet for Senior Frontend role
-                    </div>
-                    <p className="border-b border-white/10 px-[13px] py-[14px] font-mono text-[10px] leading-[1.55] text-[#fb7185] line-through decoration-[#fb7185]">
-                      Built reusable UI components and fixed frontend bugs for the analytics app.
-                    </p>
-                    <p className="bg-[#0d201b] px-[13px] py-[14px] font-mono text-[10px] leading-[1.55] text-[#83e6c1]">
-                      + Architected 34 accessible React + TypeScript UI primitives adopted across 4
-                      squads, cutting duplicate CSS and UI defects.
-                    </p>
-                    <div className="border-t border-white/10 px-[13px] py-[11px] text-[10px] text-[#c0c2ca]">
-                      Example rewrite · Review every suggestion before use
-                    </div>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         </section>
@@ -1470,11 +1337,7 @@ export default function LaunchPage() {
                 ],
                 [
                   "What tools are available right now?",
-                  "The Resume Builder, live preview, themes, optional CSV editing, and PDF/HTML export are available now. AI Tailor Chat and role-focused suggestions are in development.",
-                ],
-                [
-                  "How does AI Tailor Chat improve my bullets without making things up?",
-                  "AI Tailor Chat is in development. It is designed to suggest edits grounded in your existing resume, show each change for review, and let you approve or reject it—never inventing experience or credentials.",
+                  "The Resume Builder, live preview, themes, optional CSV editing, and PDF/HTML export are available now.",
                 ],
                 [
                   "Does Vizify promise a 100% ATS score or guaranteed interviews?",
@@ -1518,9 +1381,13 @@ export default function LaunchPage() {
                     </svg>
                   </button>
                   {activeFaq === i && (
-                    <p className="px-5 pb-5 pr-10 text-[14px] leading-relaxed text-zinc-600">
-                      {answer}
-                    </p>
+                    <div className="grid grid-rows-[1fr] transition-[grid-template-rows,opacity] duration-[250ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none">
+                      <div className="overflow-hidden">
+                        <p className="px-5 pb-5 pr-10 text-[14px] leading-relaxed text-zinc-600">
+                          {answer}
+                        </p>
+                      </div>
+                    </div>
                   )}
                 </div>
               ))}

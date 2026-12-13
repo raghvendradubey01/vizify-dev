@@ -233,7 +233,15 @@ export default function Dashboard({
               (saved.work[view]?.csv !== null || saved.work[view]?.css !== null),
           );
 
-          if (draftViews.length > 0 || localGuestProjects.length > 0) {
+          // Guest projects that already have a cloudId pointing to an existing
+          // cloud project don't need migrating — skip them so they don't consume
+          // quota slots or trigger a spurious "limit reached" notice.
+          const existingCloudIds = new Set(result.map((p) => p.id));
+          const unmigrated = localGuestProjects.filter(
+            (gp) => !gp.cloudId || !existingCloudIds.has(gp.cloudId),
+          );
+
+          if (draftViews.length > 0 || unmigrated.length > 0) {
             setMigratingDraft(true);
             void (async () => {
               const created: CloudProject[] = [];
@@ -250,8 +258,8 @@ export default function Dashboard({
                   );
                 }
               };
-              for (const guestProject of localGuestProjects) {
-                if (guestProject.cloudId) continue;
+              for (const guestProject of unmigrated) {
+                if (guestProject.cloudId && existingCloudIds.has(guestProject.cloudId)) continue;
                 if (quotaReached || remainingSlots <= 0) {
                   showQuotaNotice();
                   break;
@@ -632,24 +640,24 @@ export default function Dashboard({
               Close
             </Button>
           ) : (
-            <div className="h-9 w-28 animate-pulse rounded-lg bg-white/10" aria-hidden="true" />
+            <div className="h-9 w-28 viz-skeleton rounded-lg bg-white/10" aria-hidden="true" />
           )}
         </header>
         <section className="mx-auto max-w-[1200px] px-[20px] py-[40px] sm:px-[40px] sm:py-[44px]">
-          <div className="h-3 w-32 animate-pulse rounded bg-[#e2e2e2]" aria-hidden="true" />
+          <div className="h-3 w-32 viz-skeleton rounded bg-[#e2e2e2]" aria-hidden="true" />
           <div
-            className="mt-5 h-10 w-full max-w-64 animate-pulse rounded bg-[#e2e2e2]"
+            className="mt-5 h-10 w-full max-w-64 viz-skeleton rounded bg-[#e2e2e2]"
             aria-hidden="true"
           />
           <div
-            className="mt-3 h-4 max-w-[620px] animate-pulse rounded bg-[#e2e2e2]"
+            className="mt-3 h-4 max-w-[620px] viz-skeleton rounded bg-[#e2e2e2]"
             aria-hidden="true"
           />
           <div className="mt-10 grid gap-[16px] sm:grid-cols-2 lg:grid-cols-3">
             {[0, 1, 2].map((item) => (
               <div
                 key={item}
-                className="h-[240px] animate-pulse rounded-[12px] border border-[#e2e2e2] bg-white"
+                className="h-[240px] viz-skeleton rounded-[12px] border border-[#e2e2e2]"
                 aria-hidden="true"
               />
             ))}
@@ -765,7 +773,7 @@ export default function Dashboard({
                   key={preset.id}
                   type="button"
                   onClick={() => openNewProject("master", preset.id)}
-                  className="group flex min-h-[84px] cursor-pointer items-start justify-between rounded-[13px] border border-[#e2e2e2] bg-white px-[16px] py-[13px] transition-all hover:border-[#276ef1] hover:shadow-[0_8px_24px_-18px_rgba(14,29,21,0.5)]"
+                  className="group flex min-h-[84px] cursor-pointer items-start justify-between rounded-[13px] border border-[#e2e2e2] bg-white px-[16px] py-[13px] transition-colors duration-200 hover:border-[#000000]"
                 >
                   <span>
                     <span
@@ -780,7 +788,7 @@ export default function Dashboard({
                     </span>
                   </span>
                   <span
-                    className="text-[18px] leading-none text-[#757575] transition-colors group-hover:text-[#276ef1]"
+                    className="text-[18px] leading-none text-[#757575] transition-colors group-hover:text-[#000000]"
                     aria-hidden="true"
                   >
                     ＋
@@ -815,14 +823,14 @@ export default function Dashboard({
                   type="button"
                   aria-pressed={projectFilter === filter}
                   onClick={() => setProjectFilter(filter)}
-                  className={`rounded-[8px] px-[12px] py-[8px] text-[13px] transition-colors ${projectFilter === filter ? "bg-white font-semibold text-[#000000] shadow-sm" : "text-[#545454] hover:text-[#000000]"}`}
+                  className={`cursor-pointer rounded-[8px] px-[12px] py-[8px] text-[13px] transition-colors ${projectFilter === filter ? "bg-white font-semibold text-[#000000] shadow-sm" : "text-[#545454] hover:bg-white/70 hover:text-[#000000]"}`}
                 >
                   {label} <span className="ml-[3px] text-[11px] text-[#757575]">{count}</span>
                 </button>
               ))}
             </div>
             <div className="flex flex-col gap-[10px] sm:flex-row">
-              <label className="flex h-[42px] flex-1 items-center rounded-[8px] border border-[#e2e2e2] bg-white px-[12px]">
+              <label className="flex h-[42px] flex-1 items-center rounded-[8px] border border-[#e2e2e2] bg-white px-[12px] transition-colors focus-within:border-[#276ef1] focus-within:ring-2 focus-within:ring-[#276ef1]/20">
                 <span className="sr-only">Search projects</span>
                 <input
                   type="search"
@@ -832,7 +840,7 @@ export default function Dashboard({
                   className="w-full bg-transparent text-[14px] text-[#000000] outline-none placeholder:text-[#757575]"
                 />
               </label>
-              <label className="flex h-[42px] items-center gap-[8px] rounded-[8px] border border-[#e2e2e2] bg-white px-[12px] text-[13px] text-[#757575]">
+              <label className="flex h-[42px] items-center gap-[8px] rounded-[8px] border border-[#e2e2e2] bg-white px-[12px] text-[13px] text-[#757575] transition-colors hover:border-[#000000]">
                 Sort
                 <select
                   value={sortOrder}
@@ -851,7 +859,7 @@ export default function Dashboard({
               {visibleGuestProjects.map((project) => (
                 <article
                   key={project.id}
-                  className="group overflow-hidden rounded-[12px] border border-[#e2e2e2] bg-white transition-shadow hover:shadow-[0_12px_30px_-18px_rgba(14,29,21,0.35)]"
+                  className="group overflow-hidden rounded-[12px] border border-[#e2e2e2] bg-white transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-[#cbcbcb] hover:shadow-[0_8px_24px_-8px_rgba(0,0,0,0.14)] active:translate-y-0 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                 >
                   <div className="relative flex h-[228px] items-start justify-center overflow-hidden bg-[#f6f6f6]">
                     <ResumeProjectThumbnail
@@ -893,7 +901,7 @@ export default function Dashboard({
               <button
                 type="button"
                 onClick={() => openNewProject()}
-                className="grid min-h-[360px] cursor-pointer place-items-center rounded-[16px] border border-dashed border-[#cbcbcb] bg-white/40 text-center transition-colors hover:border-[#276ef1] hover:bg-white"
+                className="grid min-h-[360px] cursor-pointer place-items-center rounded-[16px] border border-dashed border-[#cbcbcb] bg-white/40 text-center transition-colors duration-200 hover:border-[#000000] hover:bg-white"
               >
                 <span>
                   <span className="mx-auto grid size-[44px] place-items-center rounded-[14px] bg-[#eeeeee] text-[24px] text-[#000000]">
@@ -966,7 +974,7 @@ export default function Dashboard({
               {[0, 1, 2].map((item) => (
                 <div
                   key={item}
-                  className="h-[76px] animate-pulse rounded-[12px] border border-[#e2e2e2] bg-white"
+                  className="h-[76px] viz-skeleton rounded-[12px] border border-[#e2e2e2]"
                   aria-hidden="true"
                 />
               ))}
@@ -1257,7 +1265,7 @@ export default function Dashboard({
                 key={preset.id}
                 type="button"
                 onClick={() => openNewProject("master", preset.id)}
-                className="group flex min-h-[84px] cursor-pointer items-start justify-between rounded-[13px] border border-[#e2e2e2] bg-white px-[16px] py-[13px] transition-all hover:border-[#276ef1] hover:shadow-[0_8px_24px_-18px_rgba(14,29,21,0.5)]"
+                className="group flex min-h-[84px] cursor-pointer items-start justify-between rounded-[13px] border border-[#e2e2e2] bg-white px-[16px] py-[13px] transition-colors duration-200 hover:border-[#000000]"
               >
                 <span>
                   <span
@@ -1272,7 +1280,7 @@ export default function Dashboard({
                   </span>
                 </span>
                 <span
-                  className="text-[18px] leading-none text-[#757575] transition-colors group-hover:text-[#276ef1]"
+                  className="text-[18px] leading-none text-[#757575] transition-colors group-hover:text-[#000000]"
                   aria-hidden="true"
                 >
                   ＋
@@ -1308,14 +1316,14 @@ export default function Dashboard({
                 type="button"
                 aria-pressed={projectFilter === filter}
                 onClick={() => setProjectFilter(filter)}
-                className={`rounded-[8px] px-[12px] py-[8px] text-[13px] transition-colors ${projectFilter === filter ? "bg-white font-semibold text-[#000000] shadow-sm" : "text-[#545454] hover:text-[#000000]"}`}
+                className={`cursor-pointer rounded-[8px] px-[12px] py-[8px] text-[13px] transition-colors ${projectFilter === filter ? "bg-white font-semibold text-[#000000] shadow-sm" : "text-[#545454] hover:bg-white/70 hover:text-[#000000]"}`}
               >
                 {label} <span className="ml-[3px] text-[11px] text-[#757575]">{count}</span>
               </button>
             ))}
           </div>
           <div className="flex flex-col gap-[10px] sm:flex-row">
-            <label className="flex h-[42px] flex-1 items-center rounded-[8px] border border-[#e2e2e2] bg-white px-[12px]">
+            <label className="flex h-[42px] flex-1 items-center rounded-[8px] border border-[#e2e2e2] bg-white px-[12px] transition-colors focus-within:border-[#276ef1] focus-within:ring-2 focus-within:ring-[#276ef1]/20">
               <span className="sr-only">Search projects</span>
               <input
                 type="search"
@@ -1325,7 +1333,7 @@ export default function Dashboard({
                 className="w-full bg-transparent text-[14px] text-[#000000] outline-none placeholder:text-[#757575]"
               />
             </label>
-            <label className="flex h-[42px] items-center gap-[8px] rounded-[8px] border border-[#e2e2e2] bg-white px-[12px] text-[13px] text-[#757575]">
+            <label className="flex h-[42px] items-center gap-[8px] rounded-[8px] border border-[#e2e2e2] bg-white px-[12px] text-[13px] text-[#757575] transition-colors hover:border-[#000000]">
               Sort
               <select
                 value={sortOrder}
@@ -1347,7 +1355,7 @@ export default function Dashboard({
             {[0, 1, 2].map((item) => (
               <div
                 key={item}
-                className="h-[240px] animate-pulse rounded-[12px] border border-[#e2e2e2] bg-white"
+                className="h-[240px] viz-skeleton rounded-[12px] border border-[#e2e2e2]"
               />
             ))}
           </div>
@@ -1373,7 +1381,7 @@ export default function Dashboard({
                 type="button"
                 onClick={() => openNewProject()}
                 disabled={busy}
-                className="grid min-h-[360px] cursor-pointer place-items-center rounded-[16px] border border-dashed border-[#cbcbcb] bg-white/40 text-center transition-colors hover:border-[#276ef1] hover:bg-white disabled:cursor-wait disabled:opacity-60"
+                className="grid min-h-[360px] cursor-pointer place-items-center rounded-[16px] border border-dashed border-[#cbcbcb] bg-white/40 text-center transition-colors duration-200 hover:border-[#000000] hover:bg-white disabled:cursor-wait disabled:opacity-60"
               >
                 <span>
                   <span className="mx-auto grid size-[44px] place-items-center rounded-[14px] bg-[#eeeeee] text-[24px] text-[#000000]">
@@ -1401,7 +1409,7 @@ export default function Dashboard({
             {visibleProjects.map((project) => (
               <article
                 key={project.id}
-                className="group overflow-hidden rounded-[12px] border border-[#e2e2e2] bg-white transition-shadow hover:shadow-[0_12px_30px_-18px_rgba(14,29,21,0.35)]"
+                className="group overflow-hidden rounded-[12px] border border-[#e2e2e2] bg-white transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-[#cbcbcb] hover:shadow-[0_8px_24px_-8px_rgba(0,0,0,0.14)] active:translate-y-0 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
               >
                 <div className="relative flex h-[228px] items-start justify-center overflow-hidden bg-[#f6f6f6]">
                   {project.view === "resume" ? (

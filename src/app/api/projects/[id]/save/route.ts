@@ -27,6 +27,22 @@ const SaveInput = z.object({
 });
 const COLS = "id,name,view,csv,css,theme_id,updated_at,s3_key,s3_etag";
 
+async function releaseClaim(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  id: string,
+  userId: string,
+  claimedAt: string,
+  originalAt: string,
+) {
+  const { error } = await supabase
+    .from("projects")
+    .update({ updated_at: originalAt })
+    .eq("id", id)
+    .eq("user_id", userId)
+    .eq("updated_at", claimedAt);
+  if (error) console.error("project save: claim rollback failed", error);
+}
+
 export async function POST(req: Request, { params }: Ctx) {
   const user = await currentUser();
   if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
@@ -159,6 +175,7 @@ export async function POST(req: Request, { params }: Ctx) {
       .maybeSingle();
     if (updateError) {
       console.error("project save: database update failed", updateError);
+      await releaseClaim(supabase, id, user.id, claimed.updated_at, input.expectedUpdatedAt);
       return Response.json({ error: "Could not save project" }, { status: 500 });
     }
     if (!updated) {
@@ -167,6 +184,7 @@ export async function POST(req: Request, { params }: Ctx) {
     return Response.json({ ...toApi(updated), etag });
   } catch (e) {
     console.error("project save: S3 write failed", e);
+    await releaseClaim(supabase, id, user.id, claimed.updated_at, input.expectedUpdatedAt);
     return Response.json({ error: "Could not save project files" }, { status: 502 });
   }
 }

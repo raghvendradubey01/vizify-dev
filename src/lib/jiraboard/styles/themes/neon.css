@@ -40,6 +40,7 @@ h1 {
 .lane {
   --accent: #9aa0ff;
   border: 1px solid transparent;
+  border-color: var(--accent);
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
   box-shadow:
     0 0 22px -8px var(--accent),

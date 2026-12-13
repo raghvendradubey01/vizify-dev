@@ -14,7 +14,13 @@ export default function Page({ searchParams }: PageProps<"/sign-in">) {
 }
 
 async function SignInContent({ searchParams }: Pick<PageProps<"/sign-in">, "searchParams">) {
-  const { intent } = await searchParams;
+  const { intent, error, reason } = await searchParams;
 
-  return <SignIn newProjectIntent={intent === "new-project"} />;
+  return (
+    <SignIn
+      newProjectIntent={intent === "new-project"}
+      initialErrorCode={typeof error === "string" ? error : undefined}
+      reason={typeof reason === "string" ? reason : undefined}
+    />
+  );
 }
