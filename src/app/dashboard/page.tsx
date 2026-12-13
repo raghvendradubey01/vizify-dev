@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { redirect } from "next/navigation";
 import Dashboard from "@/components/Dashboard";
 import type { CloudProject } from "@/lib/cloud";
 import { listProjectsForUser } from "@/lib/project-server";
@@ -11,18 +12,18 @@ export const instant = false;
 export default async function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   await connection();
   const { newProject } = await searchParams;
-  const resumeTheme = loadResumeThemes().find((theme) => theme.id === DEFAULT_RESUME_THEME_ID);
   const user = await currentUser();
+  if (!user) redirect("/");
+
+  const resumeTheme = loadResumeThemes().find((theme) => theme.id === DEFAULT_RESUME_THEME_ID);
   let initialProjects: CloudProject[] | undefined;
   let initialLoadError = "";
 
-  if (user) {
-    try {
-      initialProjects = await listProjectsForUser(user.id);
-    } catch (error) {
-      initialProjects = [];
-      initialLoadError = error instanceof Error ? error.message : "Could not load projects.";
-    }
+  try {
+    initialProjects = await listProjectsForUser(user.id);
+  } catch (error) {
+    initialProjects = [];
+    initialLoadError = error instanceof Error ? error.message : "Could not load projects.";
   }
 
   return (
@@ -30,7 +31,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       defaultResumeCss={resumeTheme?.css ?? ""}
       defaultResumeThemeId={resumeTheme?.id ?? null}
       openNewProjectOnLoad={newProject === "1"}
-      initialUser={user?.user}
+      initialUser={user.user}
       initialProjects={initialProjects}
       initialLoadError={initialLoadError}
     />

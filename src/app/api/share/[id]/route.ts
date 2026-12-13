@@ -42,7 +42,13 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   const project = Array.isArray(data) ? data[0] : null;
   if (!project) return new Response("Not found", { status: 404 });
 
-  const html = render("resume", project.csv, project.css, project.theme_id);
+  let html: string | null = null;
+  try {
+    html = render("resume", project.csv, project.css, project.theme_id);
+  } catch (error) {
+    console.error("public resume render failed", error);
+    return new Response("Not found", { status: 404 });
+  }
   if (!html) return new Response("Not found", { status: 404 });
   return new Response(html, { headers: HEADERS });
 }

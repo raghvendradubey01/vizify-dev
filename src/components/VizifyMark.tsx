@@ -8,9 +8,9 @@ interface VizifyMarkProps {
 }
 
 const sizes = {
-  sm: { text: "text-[17px]", icon: 24, dot: "size-[4.5px]" },
-  md: { text: "text-[20px]", icon: 28, dot: "size-[5px]" },
-  lg: { text: "text-[24px]", icon: 32, dot: "size-[6px]" },
+  sm: { text: "text-[18px]", icon: 28, dot: "size-[4.5px]" },
+  md: { text: "text-[22px]", icon: 32, dot: "size-[5px]" },
+  lg: { text: "text-[26px]", icon: 36, dot: "size-[6px]" },
 } as const;
 
 export function VizifyMark({ className = "", size = "md" }: VizifyMarkProps) {
@@ -23,16 +23,15 @@ export function VizifyMark({ className = "", size = "md" }: VizifyMarkProps) {
       onDragStart={(event) => event.preventDefault()}
       className={`group/brand inline-flex shrink-0 select-none items-center gap-2.5 whitespace-nowrap leading-none ${text} ${className}`}
     >
-      <span className="relative inline-flex shrink-0 rounded-full">
+      <span className="relative inline-flex shrink-0">
         <Image
-          src="/images/email-logo-mark.png"
+          src="/images/vizify-logo-mark.png"
           alt=""
           width={icon}
           height={icon}
           draggable={false}
-          className="pointer-events-none size-full rounded-full bg-white object-contain shadow-sm transition-transform duration-300 ease-out group-hover/brand:scale-105"
+          className="pointer-events-none size-full object-contain transition-transform duration-300 ease-out group-hover/brand:scale-105"
         />
-        <span aria-hidden="true" className="absolute inset-0 rounded-full" />
       </span>
       <span className="relative inline-flex items-baseline pb-[2px]">
         <span className="font-extrabold tracking-[-0.045em]">Viz</span>

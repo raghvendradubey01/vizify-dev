@@ -116,6 +116,53 @@ const PREVIEW_MIN = 360;
 const AUTOSAVE_MS = 500;
 const PULL_INTERVAL_MS = 30_000;
 const EMPTY_RESUME_CSV = "section,title,subtitle,date,details\n";
+const RESPONSIVE_RESUME_PREVIEW_CSS = `
+@media screen and (max-width: 900px) {
+  html,
+  body {
+    overflow-x: hidden !important;
+  }
+
+  body {
+    padding: 12px !important;
+  }
+
+  #resume-content {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  html body #resume-content .resume {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin-right: auto !important;
+    margin-left: auto !important;
+  }
+
+  html body #resume-content .resume .r-head,
+  html body #resume-content .resume .r-body {
+    min-width: 0 !important;
+    padding-right: 20px !important;
+    padding-left: 20px !important;
+  }
+
+  html body #resume-content .resume .r-contact,
+  html body #resume-content .resume .r-clist {
+    flex-wrap: wrap !important;
+    justify-content: flex-start !important;
+  }
+
+  html body #resume-content .resume .r-contact li,
+  html body #resume-content .resume .r-clist li,
+  html body #resume-content .resume .r-date {
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+}
+`;
 const PROFESSION_STYLE_SETTINGS = {
   minimal: {
     typography: "minimal",
@@ -349,12 +396,14 @@ export default function Playground({
     useState<NormalizedResumeStyleSettings>(DEFAULT_RESUME_STYLE);
   const [simpleMobilePreview, setSimpleMobilePreview] = useState(false);
   const [simplePreviewContentHeight, setSimplePreviewContentHeight] = useState(0);
+  const [simplePreviewViewportWidth, setSimplePreviewViewportWidth] = useState(0);
   const [simplePreviewZoom, setSimplePreviewZoom] = useState(100);
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT);
   const [guestDraftBannerVisible, setGuestDraftBannerVisible] = useState(true);
   const [guestSession, setGuestSession] = useState({ mode: false, resolved: false });
   const [quickSwitchOpen, setQuickSwitchOpen] = useState(false);
   const previewFrameRef = useRef<HTMLIFrameElement>(null);
+  const simplePreviewViewportRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const guestQueryMode = searchParams.get("guest") === "1";
   const forceGuestMode = guestQueryMode || guestSession.mode;
@@ -439,6 +488,19 @@ export default function Playground({
   const conflictNameRef = useRef<string | null>(null);
   const retryTimersRef = useRef<number[]>([]);
   const retryAttemptRef = useRef(0);
+
+  useEffect(
+    () => () => {
+      retryTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!["saving", "failed", "offline", "conflict"].includes(status)) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [status]);
 
   const { csv, css } = data[view];
   // A CSV with one row per person becomes several resumes; the user picks which to preview.
@@ -692,7 +754,7 @@ export default function Playground({
         setStatus(saved ? "saved" : "failed");
         return;
       }
-      setStatus(persist(view, csv, css, themeId ?? "") ? "saved" : "idle");
+      setStatus(persist(view, csv, css, themeId ?? "") ? "saved" : "failed");
     }, AUTOSAVE_MS);
 
     return () => clearTimeout(t);
@@ -1465,7 +1527,7 @@ export default function Playground({
               ? buildCertificatesDocument(csv, css, themeId, false)
               : buildResumeDocument(
                   resumeCsv,
-                  resumePreviewCss,
+                  `${resumePreviewCss}\n${RESPONSIVE_RESUME_PREVIEW_CSS}`,
                   photo,
                   resumeLayout,
                   resumeFallbackPhoto,
@@ -1503,6 +1565,10 @@ export default function Playground({
         : 1056;
   const simplePreviewFrameHeight = Math.max(simplePreviewPageHeight, simplePreviewContentHeight);
   const simplePreviewScale = simplePreviewZoom / 100;
+  const simplePreviewRenderWidth = Math.min(
+    simplePreviewPageWidth,
+    simplePreviewViewportWidth || simplePreviewPageWidth,
+  );
   const activeBuilderSection = resumeMode === "advanced" ? "advanced" : builderSection;
   const activeBuilderContent = resumeBuilderCopy[activeBuilderSection];
   const simplePreviewDocument = useMemo(() => buildResumePreviewDocument(""), []);
@@ -1516,17 +1582,38 @@ export default function Playground({
       css: resumePreviewCss,
       layout: resumeLayout,
       fitToWidth: true,
-      pageWidth: simplePreviewPageWidth,
+      pageWidth: simplePreviewRenderWidth,
       pageHeight: simplePreviewPageHeight,
     }),
     [
       simplePreviewHtml,
       resumeLayout,
       resumePreviewCss,
-      simplePreviewPageWidth,
+      simplePreviewRenderWidth,
       simplePreviewPageHeight,
     ],
   );
+
+  useLayoutEffect(() => {
+    if (!simpleResumeMode) return;
+    const viewport = simplePreviewViewportRef.current;
+    if (!viewport) return;
+
+    const updateWidth = () => {
+      const style = window.getComputedStyle(viewport);
+      const width = Math.floor(
+        viewport.clientWidth -
+          Number.parseFloat(style.paddingLeft) -
+          Number.parseFloat(style.paddingRight),
+      );
+      if (width > 0)
+        setSimplePreviewViewportWidth((current) => (current === width ? current : width));
+    };
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(viewport);
+    updateWidth();
+    return () => observer.disconnect();
+  }, [simpleMobilePreview, simpleResumeMode]);
 
   useLayoutEffect(() => {
     if (!simpleResumeMode) return;
@@ -1610,7 +1697,9 @@ export default function Playground({
       return;
     }
     if (userId) {
-      await cloudSave(view, csv, css, themeId ?? null, photoRef.current);
+      const currentView = viewRef.current;
+      const latest = dataRef.current[currentView];
+      await cloudSave(currentView, latest.csv, latest.css, themeIdRef.current, photoRef.current);
       return;
     }
     if (requestedGuestProjectId && view === "resume") {
@@ -2196,7 +2285,7 @@ export default function Playground({
             title="Full-screen resume preview"
             sandbox="allow-scripts"
             srcDoc={staticDoc()}
-            className="min-h-0 flex-1 border-0 bg-white"
+            className="min-h-0 min-w-0 flex-1 border-0 bg-white"
           />
         </DialogPanel>
       </Dialog>
@@ -2356,13 +2445,6 @@ export default function Playground({
               : "flex min-h-0 min-w-0 flex-1 flex-col gap-[8px] overflow-y-auto lg:flex-row lg:gap-0 lg:overflow-hidden"
           }
           data-preview-orientation={simpleResumeMode ? resumeStyle.orientation : undefined}
-          style={
-            simpleResumeMode
-              ? ({
-                  "--simple-preview-min-width": `${simplePreviewPageWidth + 32}px`,
-                } as React.CSSProperties)
-              : undefined
-          }
         >
           <div
             style={{ "--sidebar-w": `${sidebarWidth}px` } as React.CSSProperties}
@@ -2635,6 +2717,7 @@ export default function Playground({
             </div>
 
             <div
+              ref={simplePreviewViewportRef}
               className={
                 simpleResumeMode
                   ? `viz-scroll flex min-h-0 flex-1 overflow-auto bg-[#f6f6f6] py-4 ${simplePreviewPageWidth > 794 ? "px-0" : "px-2"}`
@@ -2666,7 +2749,7 @@ export default function Playground({
                 style={
                   simpleResumeMode
                     ? {
-                        width: `${simplePreviewPageWidth}px`,
+                        width: `${simplePreviewRenderWidth}px`,
                         height: `${simplePreviewFrameHeight}px`,
                         zoom: simplePreviewScale,
                         transformOrigin: "top center",

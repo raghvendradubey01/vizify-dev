@@ -113,7 +113,7 @@ export default function AuthButton({
           <div
             ref={accountMenuRef}
             role="menu"
-            className="fixed z-[100] w-[244px] max-w-[calc(100vw-24px)] overflow-y-auto rounded-[14px] border border-line bg-surface text-ink shadow-[0_14px_38px_-12px_rgba(0,0,0,0.28)]"
+            className="fixed z-[100] w-[244px] max-w-[calc(100%-24px)] overflow-y-auto rounded-[14px] border border-line bg-surface text-ink shadow-[0_14px_38px_-12px_rgba(0,0,0,0.28)]"
             style={menuPosition}
           >
             <div className="border-b border-line px-[14px] py-[12px]">

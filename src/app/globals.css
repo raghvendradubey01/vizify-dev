@@ -1,5 +1,36 @@
 @import "tailwindcss";
 
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    color-scheme: light;
+    scrollbar-gutter: stable;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+  }
+
+  img,
+  svg,
+  video {
+    display: block;
+    max-width: 100%;
+  }
+}
+
 :root {
   --uber-bg-primary: #ffffff;
   --uber-bg-secondary: #f6f6f6;
@@ -45,7 +76,8 @@
   --uber-duration-fast: 150ms;
   --uber-duration-base: 200ms;
   --uber-font-sans:
-    var(--font-plus-jakarta), "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    var(--font-plus-jakarta), "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial,
+    sans-serif;
   --uber-font-mono: var(--font-jetbrains), "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
   --uber-font-editorial: var(--font-fraunces), Georgia, serif;
 
@@ -171,11 +203,13 @@
 }
 
 body {
+  margin: 0;
   background: var(--sunken);
   color: var(--ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 @layer base {
@@ -273,6 +307,7 @@ body {
 
 .resume-layout-range {
   height: 16px;
+  -webkit-appearance: none;
   appearance: none;
   background: transparent;
   cursor: pointer;
@@ -294,6 +329,7 @@ body {
   width: 12px;
   height: 12px;
   margin-top: -4.5px;
+  -webkit-appearance: none;
   appearance: none;
   border: 0;
   border-radius: 50%;
@@ -340,6 +376,12 @@ body {
     linear-gradient(to right, rgb(37 99 235 / 20.4%) 1px, transparent 1px),
     linear-gradient(rgb(37 99 235 / 20.4%) 1px, transparent 1px);
   background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(
+    280px circle at var(--grid-x, 50%) var(--grid-y, 260px),
+    #000 0%,
+    rgb(0 0 0 / 32%) 45%,
+    transparent 75%
+  );
   mask-image: radial-gradient(
     280px circle at var(--grid-x, 50%) var(--grid-y, 260px),
     #000 0%,
@@ -557,9 +599,9 @@ body {
   }
 }
 
-@media (min-width: 1320px) {
+@media (min-width: 900px) {
   .simple-resume-layout[data-preview-orientation="portrait"] {
-    grid-template-columns: minmax(var(--simple-preview-min-width), 1.15fr) minmax(380px, 1fr);
+    grid-template-columns: minmax(0, 1.15fr) minmax(380px, 1fr);
     grid-template-rows: auto;
   }
 }

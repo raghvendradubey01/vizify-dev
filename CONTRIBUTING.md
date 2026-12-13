@@ -23,6 +23,8 @@ pnpm dev                     # http://localhost:3000
 | `pnpm lint`      | ESLint                                             |
 | `pnpm typecheck` | Generate Next route types, then run `tsc --noEmit` |
 | `pnpm test`      | Vitest                                             |
+| `pnpm test:e2e`  | Playwright                                         |
+| `pnpm check`     | Lint, typecheck, test, and build                   |
 
 > **Heads up:** this project uses a recent Next.js with breaking changes from older
 > versions. Check `node_modules/next/dist/docs/` before relying on older conventions.

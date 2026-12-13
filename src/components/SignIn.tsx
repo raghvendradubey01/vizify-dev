@@ -136,24 +136,24 @@ export default function SignIn({ newProjectIntent = false }: { newProjectIntent?
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid items-start justify-items-center overflow-y-auto bg-[#111816]/55 p-[16px] backdrop-blur-[3px] sm:p-[24px]">
+    <div className="fixed inset-0 z-50 grid items-start justify-items-center overflow-y-auto bg-[#111816]/55 p-[12px] backdrop-blur-[3px] sm:p-[16px] lg:p-[24px]">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="sign-in-title"
-        className="my-auto grid w-full max-w-[860px] overflow-hidden rounded-[22px] shadow-[0_36px_100px_-28px_rgba(0,0,0,0.6)] sm:min-h-[658px] sm:grid-cols-[0.72fr_1fr]"
+        className="my-auto grid w-full max-w-[860px] overflow-hidden rounded-[18px] shadow-[0_36px_100px_-28px_rgba(0,0,0,0.6)] sm:rounded-[22px] md:min-h-[658px] md:grid-cols-[0.72fr_1fr]"
       >
         <section
-          className="order-2 flex flex-col bg-[#000000] p-5 text-white sm:order-1 sm:p-[30px]"
+          className="hidden flex-col bg-[#000000] p-5 text-white md:flex md:p-[30px]"
           aria-label="Projects workspace benefits"
         >
           <div className="flex items-center gap-[12px]">
             <Logo onDark />
           </div>
-          <h1 className="mt-7 max-w-[340px] font-sans text-[30px] font-semibold leading-[1.15] tracking-[-0.03em] sm:mt-[40px] sm:text-[34px]">
+          <h1 className="mt-7 max-w-[340px] font-sans text-[30px] font-semibold leading-[1.15] tracking-[-0.03em] md:mt-[40px] md:text-[34px]">
             One workspace for every role you target.
           </h1>
-          <ul className="mt-5 space-y-[18px] text-[14px] leading-[1.6] text-white/75 sm:mt-[28px]">
+          <ul className="mt-5 space-y-[18px] text-[14px] leading-[1.6] text-white/75 md:mt-[28px]">
             <li>
               <strong className="text-white">Up to 10 projects</strong> — separate master resumes
               and role-specific copies cleanly.
@@ -195,7 +195,7 @@ export default function SignIn({ newProjectIntent = false }: { newProjectIntent?
         </section>
 
         <section
-          className="relative order-1 bg-[#ffffff] p-5 text-[#000000] sm:order-2 sm:p-[32px]"
+          className="relative order-1 bg-[#ffffff] p-5 text-[#000000] sm:p-[32px] md:order-2"
           aria-label="Sign in"
         >
           <Link
@@ -232,13 +232,13 @@ export default function SignIn({ newProjectIntent = false }: { newProjectIntent?
 
           <button
             type="button"
-            className={`mt-[24px] flex h-[48px] w-full cursor-pointer items-center justify-center gap-[12px] rounded-[9px] text-[14px] font-semibold text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#276ef1] ${
+            className={`mt-[24px] flex h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[9px] text-[14px] font-semibold text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#276ef1] sm:gap-[12px] ${
               newProjectIntent ? "bg-black hover:bg-[#242424]" : "bg-[#000000] hover:bg-[#292929]"
             }`}
             onClick={google}
           >
             <GoogleIcon />
-            Continue with Google
+            <span className="whitespace-nowrap">Continue with Google</span>
             <span aria-hidden="true">→</span>
           </button>
 

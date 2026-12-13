@@ -19,7 +19,7 @@ body[data-layout="uiux"] {
   padding: 42px 44px 62px;
   background: $paper;
   color: $ink;
-  font-family: "Montserrat", "Arial", sans-serif;
+  font-family: "Montserrat", system-ui, Arial, sans-serif;
 
   .r-head {
     position: relative;
@@ -80,7 +80,7 @@ body[data-layout="uiux"] {
   .r-id h1 {
     margin: 0 0 15px;
     color: $orange;
-    font-family: "Roboto Slab", Georgia, serif;
+    font-family: "Roboto Slab", Georgia, system-ui, Arial, sans-serif;
     font-size: 69px;
     font-weight: 800;
     letter-spacing: -0.07em;
@@ -116,7 +116,7 @@ body[data-layout="uiux"] {
     padding: 8px 12px;
     background: $blue;
     color: #fff;
-    font-family: "Roboto Slab", Georgia, serif;
+    font-family: "Roboto Slab", Georgia, system-ui, Arial, sans-serif;
     font-size: 19px;
     font-weight: 700;
     text-align: center;
@@ -168,7 +168,7 @@ body[data-layout="uiux"] {
   .r-sec h2 {
     margin: 0 0 10px;
     color: $blue;
-    font-family: "Roboto Slab", Georgia, serif;
+    font-family: "Roboto Slab", Georgia, system-ui, Arial, sans-serif;
     font-size: 25px;
     font-weight: 800;
     letter-spacing: -0.035em;
@@ -418,7 +418,7 @@ body[data-layout="uiux"] {
   left: 22px;
   color: $blue;
   content: "〰〰〰";
-  font-family: Georgia, serif;
+  font-family: Georgia, system-ui, Arial, sans-serif;
   font-size: 54px;
   font-weight: 700;
   letter-spacing: -0.3em;

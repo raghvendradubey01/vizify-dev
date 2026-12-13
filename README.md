@@ -77,13 +77,15 @@ Supabase keys are only needed for sign-in and cloud sync.
 
 ## Scripts
 
-| Command                     | Description              |
-| --------------------------- | ------------------------ |
-| `pnpm dev`                  | Start the dev server     |
-| `pnpm build` / `pnpm start` | Production build / serve |
-| `pnpm lint`                 | Run ESLint               |
-| `pnpm typecheck`            | Type-check               |
-| `pnpm test`                 | Run Vitest               |
+| Command                     | Description                           |
+| --------------------------- | ------------------------------------- |
+| `pnpm dev`                  | Start the dev server                  |
+| `pnpm build` / `pnpm start` | Production build / serve              |
+| `pnpm lint`                 | Run ESLint                            |
+| `pnpm typecheck`            | Type-check                            |
+| `pnpm test`                 | Run Vitest                            |
+| `pnpm test:e2e`             | Run Playwright tests                  |
+| `pnpm check`                | Run lint, typecheck, tests, and build |
 
 ## Project layout
 

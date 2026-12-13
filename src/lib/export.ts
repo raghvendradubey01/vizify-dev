@@ -6,7 +6,7 @@ export function download(content: string, type: string, filename: string): void 
   document.body.appendChild(link);
   link.click();
   link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 export type HtmlAssets = {
@@ -200,47 +200,57 @@ export function printHtml(
   frame.srcdoc = html;
   frame.onload = async () => {
     const win = frame.contentWindow;
-    if (!win) return;
-    const pageSize = fitResumeToPage ? getResumePageSize(win.document) : undefined;
-    if (pageSize) {
-      frame.style.width = `${pageSize.widthMm}mm`;
-      frame.style.height = `${pageSize.heightMm}mm`;
-      win.document.documentElement.classList.add("is-printing");
-    }
-    await win.document.fonts.ready;
-    await Promise.all(
-      Array.from(win.document.images).map((image) => image.decode().catch(() => {})),
-    );
-    if (pageSize) {
-      const resume = win.document.querySelector<HTMLElement>(".resume");
-      if (resume) {
-        if (resume.classList.contains("resume--uiux")) {
-          resume.classList.add("is-printing");
-        }
-        const pageWidth = (pageSize.widthMm * 96) / 25.4;
-        const pageHeight = (pageSize.heightMm * 96) / 25.4;
-        const contentWidth = Math.max(resume.offsetWidth, resume.scrollWidth);
-        const contentHeight = Math.max(resume.offsetHeight, resume.scrollHeight);
-        const zoom = Math.min(
-          1,
-          (pageWidth * 0.985) / contentWidth,
-          (pageHeight * 0.985) / contentHeight,
-        );
-        resume.style.zoom = String(zoom);
-        const pageWidthAtZoom = `${pageSize.widthMm / zoom}mm`;
-        resume.style.setProperty("width", pageWidthAtZoom, "important");
-        resume.style.setProperty("max-width", pageWidthAtZoom, "important");
-      }
-    }
-    if (fitTableWidth) splitWideTable(win.document);
     const previousTitle = document.title;
-    if (fitResumeToPage) document.title = "resume";
-    win.focus();
-    win.print();
-    setTimeout(() => {
+    const cleanup = () => {
       if (fitResumeToPage) document.title = previousTitle;
       frame.remove();
-    }, 1000);
+    };
+    if (!win) return cleanup();
+    try {
+      const pageSize = fitResumeToPage ? getResumePageSize(win.document) : undefined;
+      if (pageSize) {
+        frame.style.width = `${pageSize.widthMm}mm`;
+        frame.style.height = `${pageSize.heightMm}mm`;
+        win.document.documentElement.classList.add("is-printing");
+      }
+      await Promise.race([
+        win.document.fonts.ready,
+        new Promise((resolve) => setTimeout(resolve, 3000)),
+      ]);
+      await Promise.all(
+        Array.from(win.document.images).map((image) => image.decode().catch(() => {})),
+      );
+      if (pageSize) {
+        const resume = win.document.querySelector<HTMLElement>(".resume");
+        if (resume) {
+          if (resume.classList.contains("resume--uiux")) {
+            resume.classList.add("is-printing");
+          }
+          const pageWidth = (pageSize.widthMm * 96) / 25.4;
+          const pageHeight = (pageSize.heightMm * 96) / 25.4;
+          const contentWidth = Math.max(resume.offsetWidth, resume.scrollWidth);
+          const contentHeight = Math.max(resume.offsetHeight, resume.scrollHeight);
+          const zoom = Math.min(
+            1,
+            (pageWidth * 0.985) / contentWidth,
+            (pageHeight * 0.985) / contentHeight,
+          );
+          resume.style.zoom = String(zoom);
+          const pageWidthAtZoom = `${pageSize.widthMm / zoom}mm`;
+          resume.style.setProperty("width", pageWidthAtZoom, "important");
+          resume.style.setProperty("max-width", pageWidthAtZoom, "important");
+        }
+      }
+      if (fitTableWidth) splitWideTable(win.document);
+      if (fitResumeToPage) document.title = "resume";
+      win.addEventListener("afterprint", cleanup, { once: true });
+      win.focus();
+      win.print();
+      setTimeout(cleanup, 120_000);
+    } catch (error) {
+      console.error("Print failed", error);
+      cleanup();
+    }
   };
   document.body.appendChild(frame);
 }

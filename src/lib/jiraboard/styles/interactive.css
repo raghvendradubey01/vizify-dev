@@ -13,6 +13,7 @@
 }
 .lane h2 {
   cursor: pointer;
+  -webkit-user-select: none;
   user-select: none;
 }
 .lane.collapsed .card,
