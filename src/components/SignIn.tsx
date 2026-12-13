@@ -2,10 +2,21 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Dialog, DialogPanel } from "@headlessui/react";
 import Logo from "@/components/Logo";
 import { createClient } from "@/lib/supabase/client";
 import { safeNextPath } from "@/lib/safe-next-path";
 import { clearGuestModeSession, persistGuestModeSession } from "@/lib/storage";
+
+const ERROR_CODE_MESSAGES: Record<string, string> = {
+  auth_callback_failed: "We couldn't complete sign-in. Please try again.",
+  oauth_denied: "Sign-in was canceled. Try again whenever you're ready.",
+};
+
+const REASON_MESSAGES: Record<string, string> = {
+  sign_in_required: "Sign in to view and manage your saved resumes.",
+  auth_required: "Sign in to open this project.",
+};
 
 const FIELD =
   "h-[48px] w-full rounded-[8px] border border-[#e2e2e2] bg-[#ffffff] px-[14px] text-[15px] text-[#000000] placeholder:text-[#757575] " +
@@ -60,16 +71,30 @@ function goTo(destination: string) {
   window.location.assign(destination);
 }
 
-export default function SignIn({ newProjectIntent = false }: { newProjectIntent?: boolean } = {}) {
+export default function SignIn({
+  newProjectIntent = false,
+  initialErrorCode,
+  reason,
+}: {
+  newProjectIntent?: boolean;
+  initialErrorCode?: string;
+  reason?: string;
+} = {}) {
   const supabase = createClient();
   const [mode, setMode] = useState<"in" | "up">("in");
   const [show, setShow] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(
+    initialErrorCode
+      ? (ERROR_CODE_MESSAGES[initialErrorCode] ?? "Sign-in failed. Please try again.")
+      : "",
+  );
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const reasonMessage = !error && reason ? (REASON_MESSAGES[reason] ?? null) : null;
 
   function getDestination() {
     return safeNextPath(new URLSearchParams(window.location.search).get("next"));
@@ -136,252 +161,270 @@ export default function SignIn({ newProjectIntent = false }: { newProjectIntent?
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid items-start justify-items-center overflow-y-auto bg-[#111816]/55 p-[12px] backdrop-blur-[3px] sm:p-[16px] lg:p-[24px]">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="sign-in-title"
-        className="my-auto grid w-full max-w-[860px] overflow-hidden rounded-[18px] shadow-[0_36px_100px_-28px_rgba(0,0,0,0.6)] sm:rounded-[22px] md:min-h-[658px] md:grid-cols-[0.72fr_1fr]"
-      >
-        <section
-          className="hidden flex-col bg-[#000000] p-5 text-white md:flex md:p-[30px]"
-          aria-label="Projects workspace benefits"
-        >
-          <div className="flex items-center gap-[12px]">
-            <Logo onDark />
-          </div>
-          <h1 className="mt-7 max-w-[340px] font-sans text-[30px] font-semibold leading-[1.15] tracking-[-0.03em] md:mt-[40px] md:text-[34px]">
-            One workspace for every role you target.
-          </h1>
-          <ul className="mt-5 space-y-[18px] text-[14px] leading-[1.6] text-white/75 md:mt-[28px]">
-            <li>
-              <strong className="text-white">Up to 10 projects</strong> — separate master resumes
-              and role-specific copies cleanly.
-            </li>
-            <li>
-              <strong className="text-white">1-click duplicate &amp; tailor</strong> — clone your
-              base resume for every application without losing edits.
-            </li>
-            <li>
-              <strong className="text-white">Automatic draft transfer</strong> —{" "}
-              {newProjectIntent ? (
-                <>Your guest projects carry right into your account when you sign in.</>
-              ) : (
-                <>Your local work carries right into your account.</>
-              )}
-            </li>
-          </ul>
+    <Dialog open onClose={() => goTo("/")} className="relative z-50">
+      {/* Backdrop — Headless UI handles focus trap, Escape, and scroll lock automatically */}
+      <div className="fixed inset-0 bg-[#111816]/55 backdrop-blur-[3px]" aria-hidden="true" />
 
-          <div className="mt-auto pt-[32px]">
-            <p className="border-t border-white/15 pt-[20px] text-[12px] font-medium text-white/55">
-              What unlocks after sign-in
-            </p>
-            <div className="mt-[14px] space-y-[8px]">
-              <div className="rounded-[10px] border border-white/10 bg-white/[0.05] px-[14px] py-[12px]">
-                <p className="text-[13px] font-semibold">Software Engineer — Master</p>
-                <p className="mt-[3px] font-mono text-[10px] text-white/50">Master · A4 · Synced</p>
-              </div>
-              <div className="rounded-[10px] border border-white/10 bg-white/[0.05] px-[14px] py-[12px]">
-                <p className="text-[13px] font-semibold">
-                  Full-Stack Engineer — Stripe{" "}
-                  <span className="float-right text-[#276ef1]">+ New</span>
-                </p>
-                <p className="mt-[3px] font-mono text-[10px] text-white/50">
-                  Tailored copy · Ready to export
-                </p>
+      <div className="fixed inset-0 z-50 grid items-start justify-items-center overflow-y-auto p-[12px] sm:p-[16px] lg:p-[24px]">
+        <DialogPanel className="my-auto grid w-full max-w-[860px] overflow-hidden rounded-[18px] shadow-[0_36px_100px_-28px_rgba(0,0,0,0.6)] sm:rounded-[22px] md:min-h-[658px] md:grid-cols-[0.72fr_1fr]">
+          <section
+            className="hidden flex-col bg-[#000000] p-5 text-white md:flex md:p-[30px]"
+            aria-label="Projects workspace benefits"
+          >
+            <div className="flex items-center gap-[12px]">
+              <Logo onDark />
+            </div>
+            <h1 className="mt-7 max-w-[340px] font-sans text-[30px] font-semibold leading-[1.15] tracking-[-0.03em] md:mt-[40px] md:text-[34px]">
+              One workspace for every role you target.
+            </h1>
+            <ul className="mt-5 space-y-[18px] text-[14px] leading-[1.6] text-white/75 md:mt-[28px]">
+              <li>
+                <strong className="text-white">Up to 10 projects</strong> — separate master resumes
+                and role-specific copies cleanly.
+              </li>
+              <li>
+                <strong className="text-white">1-click duplicate &amp; tailor</strong> — clone your
+                base resume for every application without losing edits.
+              </li>
+              <li>
+                <strong className="text-white">Automatic draft transfer</strong> —{" "}
+                {newProjectIntent ? (
+                  <>Your guest projects carry right into your account when you sign in.</>
+                ) : (
+                  <>Your local work carries right into your account.</>
+                )}
+              </li>
+            </ul>
+
+            <div className="mt-auto pt-[32px]">
+              <p className="border-t border-white/15 pt-[20px] text-[12px] font-medium text-white/55">
+                What unlocks after sign-in
+              </p>
+              <div className="mt-[14px] space-y-[8px]">
+                <div className="rounded-[10px] border border-white/10 bg-white/[0.05] px-[14px] py-[12px]">
+                  <p className="text-[13px] font-semibold">Software Engineer — Master</p>
+                  <p className="mt-[3px] font-mono text-[10px] text-white/50">
+                    Master · A4 · Synced
+                  </p>
+                </div>
+                <div className="rounded-[10px] border border-white/10 bg-white/[0.05] px-[14px] py-[12px]">
+                  <p className="text-[13px] font-semibold">
+                    Full-Stack Engineer — Stripe{" "}
+                    <span className="float-right text-[#276ef1]">+ New</span>
+                  </p>
+                  <p className="mt-[3px] font-mono text-[10px] text-white/50">
+                    Tailored copy · Ready to export
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <section
-          className="relative order-1 bg-[#ffffff] p-5 text-[#000000] sm:p-[32px] md:order-2"
-          aria-label="Sign in"
-        >
-          <Link
-            href="/"
-            aria-label="Close sign-in"
-            className="absolute top-3 right-3 grid size-[36px] place-items-center rounded-full text-[24px] leading-none text-[#545454] hover:bg-[#eeeeee] focus-visible:outline-2 focus-visible:outline-[#276ef1] sm:top-[24px] sm:right-[24px]"
+          <section
+            className="relative order-1 bg-[#ffffff] p-5 text-[#000000] sm:p-[32px] md:order-2"
+            aria-label="Sign in"
           >
-            ×
-          </Link>
-          <p
-            className={`text-[13px] font-medium ${newProjectIntent ? "text-[#276ef1]" : "text-[#545454]"}`}
-          >
-            {newProjectIntent ? "Multi-project workspace" : "Projects workspace"}
-          </p>
-          <h2
-            id="sign-in-title"
-            className={`mt-[6px] max-w-[390px] leading-[1.15] tracking-[-0.025em] ${
-              newProjectIntent
-                ? "font-sans text-[26px] font-medium sm:text-[28px]"
-                : "font-sans text-[28px] font-semibold sm:text-[32px]"
-            }`}
-          >
-            {mode === "in"
-              ? newProjectIntent
-                ? "Sign in to start a new project."
-                : "Sign in to create & manage projects."
-              : "Create your free account."}
-          </h2>
-          <p className="mt-[12px] max-w-[420px] text-[14px] leading-[1.65] text-[#545454]">
-            {newProjectIntent
-              ? "Keep one master resume and spin up separate tailored versions for each role or company without overwriting your original."
-              : "Guests can edit and export one local draft. Sign in free to unlock your multi-project workspace, cloud sync, and 1-click resume copies."}
-          </p>
-
-          <button
-            type="button"
-            className={`mt-[24px] flex h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[9px] text-[14px] font-semibold text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#276ef1] sm:gap-[12px] ${
-              newProjectIntent ? "bg-black hover:bg-[#242424]" : "bg-[#000000] hover:bg-[#292929]"
-            }`}
-            onClick={google}
-          >
-            <GoogleIcon />
-            <span className="whitespace-nowrap">Continue with Google</span>
-            <span aria-hidden="true">→</span>
-          </button>
-
-          <div className="my-[20px] flex items-center gap-[12px] text-[12px] text-[#757575]">
-            <span className="h-px flex-1 bg-[#e2e2e2]" />
-            or sign in with email
-            <span className="h-px flex-1 bg-[#e2e2e2]" />
-          </div>
-
-          <form onSubmit={onSubmit} noValidate>
-            {(mode === "up" || newProjectIntent) && (
-              <div className="mb-[16px]">
-                <label
-                  htmlFor="name"
-                  className="mb-[7px] block text-[13px] font-medium text-[#545454]"
-                >
-                  Your name (optional)
-                </label>
-                <input
-                  id="name"
-                  type="text"
-                  autoComplete="name"
-                  placeholder="Alex Morgan"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className={FIELD}
-                />
+            <Link
+              href="/"
+              aria-label="Close sign-in"
+              className="absolute top-3 right-3 grid size-[36px] place-items-center rounded-full text-[24px] leading-none text-[#545454] hover:bg-[#eeeeee] focus-visible:outline-2 focus-visible:outline-[#276ef1] sm:top-[24px] sm:right-[24px]"
+            >
+              ×
+            </Link>
+            <p
+              className={`text-[13px] font-medium ${newProjectIntent ? "text-[#276ef1]" : "text-[#545454]"}`}
+            >
+              {newProjectIntent ? "Multi-project workspace" : "Projects workspace"}
+            </p>
+            <h2
+              id="sign-in-title"
+              className={`mt-[6px] max-w-[390px] leading-[1.15] tracking-[-0.025em] ${
+                newProjectIntent
+                  ? "font-sans text-[26px] font-medium sm:text-[28px]"
+                  : "font-sans text-[28px] font-semibold sm:text-[32px]"
+              }`}
+            >
+              {mode === "in"
+                ? newProjectIntent
+                  ? "Sign in to start a new project."
+                  : "Sign in to create & manage projects."
+                : "Create your free account."}
+            </h2>
+            {/* Reason banner (neutral — e.g. "sign in to view your resumes") */}
+            {reasonMessage && (
+              <p className="mt-[12px] rounded-[8px] border border-[#e2e2e2] bg-[#f6f6f6] px-[12px] py-[10px] text-[13px] text-[#545454]">
+                {reasonMessage}
+              </p>
+            )}
+            {/* Auth callback error banner */}
+            {error && !info && (
+              <div
+                role="alert"
+                aria-live="assertive"
+                className="mt-[12px] rounded-[8px] border border-red-200 bg-red-50 px-[12px] py-[10px] text-[13px] text-red-700"
+              >
+                {error}
               </div>
             )}
-
-            <label
-              htmlFor="email"
-              className="mb-[7px] block text-[13px] font-medium text-[#545454]"
-            >
-              Work or personal email
-            </label>
-            <input
-              id="email"
-              type="email"
-              autoComplete="email"
-              placeholder="you@domain.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className={FIELD}
-              required
-            />
-
-            {!newProjectIntent && (
-              <>
-                <div className="mt-[16px] mb-[7px] flex items-center justify-between">
-                  <label htmlFor="password" className="text-[13px] font-medium text-[#545454]">
-                    Password
-                  </label>
-                  <Link
-                    href="mailto:support@vizify.dev?subject=Sign-in%20help"
-                    className="text-[12px] text-[#276ef1] hover:underline"
-                  >
-                    Need help?
-                  </Link>
-                </div>
-                <div className="relative">
-                  <input
-                    id="password"
-                    type={show ? "text" : "password"}
-                    autoComplete={mode === "in" ? "current-password" : "new-password"}
-                    placeholder="8+ characters"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className={`${FIELD} pr-[48px]`}
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShow((s) => !s)}
-                    aria-label={show ? "Hide password" : "Show password"}
-                    aria-pressed={show}
-                    className="absolute top-1/2 right-[12px] -translate-y-1/2 cursor-pointer rounded-[4px] p-[4px] text-[#545454] hover:text-[#000000] focus-visible:outline-2 focus-visible:outline-[#276ef1]"
-                  >
-                    <EyeIcon off={show} />
-                  </button>
-                </div>
-              </>
-            )}
-
-            {error && (
-              <p role="alert" className="mt-[12px] text-[13px] text-[#bf2600]">
-                {error}
-              </p>
-            )}
-            {info && (
-              <p role="status" className="mt-[12px] text-[13px] text-green-700">
-                {info}
-              </p>
-            )}
+            <p className="mt-[12px] max-w-[420px] text-[14px] leading-[1.65] text-[#545454]">
+              {newProjectIntent
+                ? "Keep one master resume and spin up separate tailored versions for each role or company without overwriting your original."
+                : "Guests can edit and export one local draft. Sign in free to unlock your multi-project workspace, cloud sync, and 1-click resume copies."}
+            </p>
 
             <button
-              type="submit"
-              disabled={busy || !email || (!newProjectIntent && !password)}
-              className="mt-[18px] flex h-[46px] w-full cursor-pointer items-center justify-center gap-[8px] rounded-[9px] border border-[#000000] bg-white text-[14px] font-semibold text-[#000000] transition-colors hover:bg-[#f6f6f6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#276ef1] disabled:cursor-default disabled:opacity-50"
+              type="button"
+              className={`mt-[24px] flex h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[9px] text-[14px] font-semibold text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#276ef1] sm:gap-[12px] ${
+                newProjectIntent ? "bg-black hover:bg-[#242424]" : "bg-[#000000] hover:bg-[#292929]"
+              }`}
+              onClick={google}
             >
-              {busy
-                ? "Please wait…"
-                : newProjectIntent
-                  ? "Continue with email"
-                  : mode === "in"
-                    ? "Continue with email"
-                    : "Create account"}
+              <GoogleIcon />
+              <span className="whitespace-nowrap">Continue with Google</span>
+              <span aria-hidden="true">→</span>
             </button>
-          </form>
 
-          {!newProjectIntent && (
-            <p className="mt-[16px] text-center text-[12px] text-[#545454]">
-              {mode === "in" ? "New to Vizify? " : "Already have an account? "}
-              <button
-                type="button"
-                className="cursor-pointer font-medium text-[#276ef1] hover:underline"
-                onClick={() => {
-                  setMode(mode === "in" ? "up" : "in");
-                  setError("");
-                  setInfo("");
-                }}
+            <div className="my-[20px] flex items-center gap-[12px] text-[12px] text-[#757575]">
+              <span className="h-px flex-1 bg-[#e2e2e2]" />
+              or sign in with email
+              <span className="h-px flex-1 bg-[#e2e2e2]" />
+            </div>
+
+            <form onSubmit={onSubmit} noValidate>
+              {(mode === "up" || newProjectIntent) && (
+                <div className="mb-[16px]">
+                  <label
+                    htmlFor="name"
+                    className="mb-[7px] block text-[13px] font-medium text-[#545454]"
+                  >
+                    Your name (optional)
+                  </label>
+                  <input
+                    id="name"
+                    type="text"
+                    autoComplete="name"
+                    placeholder="Alex Morgan"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className={FIELD}
+                  />
+                </div>
+              )}
+
+              <label
+                htmlFor="email"
+                className="mb-[7px] block text-[13px] font-medium text-[#545454]"
               >
-                {mode === "in" ? "Create an account" : "Sign in"}
+                Work or personal email
+              </label>
+              <input
+                id="email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@domain.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className={FIELD}
+                required
+              />
+
+              {!newProjectIntent && (
+                <>
+                  <div className="mt-[16px] mb-[7px] flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <label htmlFor="password" className="text-[13px] font-medium text-[#545454]">
+                      Password
+                    </label>
+                    <Link
+                      href="mailto:support@vizify.dev?subject=Sign-in%20help"
+                      className="text-[12px] text-[#276ef1] hover:underline"
+                    >
+                      Need help?
+                    </Link>
+                  </div>
+                  <div className="relative">
+                    <input
+                      id="password"
+                      type={show ? "text" : "password"}
+                      autoComplete={mode === "in" ? "current-password" : "new-password"}
+                      placeholder="8+ characters"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className={`${FIELD} pr-[48px]`}
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShow((s) => !s)}
+                      aria-label={show ? "Hide password" : "Show password"}
+                      aria-pressed={show}
+                      className="absolute top-1/2 right-[12px] -translate-y-1/2 cursor-pointer rounded-[4px] p-[4px] text-[#545454] hover:text-[#000000] focus-visible:outline-2 focus-visible:outline-[#276ef1]"
+                    >
+                      <EyeIcon off={show} />
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {error && (
+                <p role="alert" className="mt-[12px] text-[13px] text-[#bf2600]">
+                  {error}
+                </p>
+              )}
+              {info && (
+                <p role="status" className="mt-[12px] text-[13px] text-green-700">
+                  {info}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={busy || !email || (!newProjectIntent && !password)}
+                className="mt-[18px] flex h-[46px] w-full cursor-pointer items-center justify-center gap-[8px] rounded-[9px] border border-[#000000] bg-white text-[14px] font-semibold text-[#000000] transition-colors hover:bg-[#f6f6f6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#276ef1] disabled:cursor-default disabled:opacity-50"
+              >
+                {busy
+                  ? "Please wait…"
+                  : newProjectIntent
+                    ? "Continue with email"
+                    : mode === "in"
+                      ? "Continue with email"
+                      : "Create account"}
               </button>
+            </form>
+
+            {!newProjectIntent && (
+              <p className="mt-[16px] text-center text-[12px] text-[#545454]">
+                {mode === "in" ? "New to Vizify? " : "Already have an account? "}
+                <button
+                  type="button"
+                  className="cursor-pointer font-medium text-[#276ef1] hover:underline"
+                  onClick={() => {
+                    setMode(mode === "in" ? "up" : "in");
+                    setError("");
+                    setInfo("");
+                  }}
+                >
+                  {mode === "in" ? "Create an account" : "Sign in"}
+                </button>
+              </p>
+            )}
+            <p className="mt-[18px] border-t border-[#e2e2e2] pt-[16px] text-[12px] text-[#757575]">
+              {newProjectIntent
+                ? "Your guest projects will be saved to your workspace after sign-in."
+                : "Your current local draft moves into your workspace automatically."}
             </p>
-          )}
-          <p className="mt-[18px] border-t border-[#e2e2e2] pt-[16px] text-[12px] text-[#757575]">
-            {newProjectIntent
-              ? "Your guest projects will be saved to your workspace after sign-in."
-              : "Your current local draft moves into your workspace automatically."}
-          </p>
-          <Link
-            href="/editor?guest=1"
-            className="mt-[12px] inline-block text-[12px] text-[#276ef1] underline underline-offset-2"
-            onClick={(event) => {
-              event.preventDefault();
-              goTo(persistGuestModeSession() ? "/editor" : "/editor?guest=1");
-            }}
-          >
-            Keep editing as guest
-          </Link>
-        </section>
+            <Link
+              href="/editor?guest=1"
+              className="mt-[12px] inline-block text-[12px] text-[#276ef1] underline underline-offset-2"
+              onClick={(event) => {
+                event.preventDefault();
+                goTo(persistGuestModeSession() ? "/editor" : "/editor?guest=1");
+              }}
+            >
+              Keep editing as guest
+            </Link>
+          </section>
+        </DialogPanel>
       </div>
-    </div>
+    </Dialog>
   );
 }

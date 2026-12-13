@@ -140,43 +140,16 @@ describe("Launch page interactions", () => {
     expect(hero.style.getPropertyValue("--grid-spot-opacity")).toBe("0");
   });
 
-  it("shows the AI Tailor Chat preview without ATS Observer controls", async () => {
+  it("hides AI features from the launch page while keeping available tools visible", () => {
     render(<LaunchPage />);
-    const user = userEvent.setup();
-    const tools = screen.getByRole("tablist", { name: "Vizify workspace tools" });
-    const aiTab = within(tools).getByRole("tab", { name: "AI Tailor Chat" });
-    const buildTab = within(tools).getByRole("tab", { name: "Build & Style" });
-
-    expect(buildTab).toHaveAttribute("aria-selected", "true");
-    expect(aiTab).toHaveAttribute("aria-selected", "false");
-    expect(buildTab.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
-    expect(aiTab.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
-    const buildPanel = screen.getByRole("tabpanel", { name: "Build & Style" });
-    expect(buildPanel).toBeVisible();
     expect(
-      within(buildPanel).getByRole("heading", { name: "Clean structure that never breaks." }),
-    ).toBeInTheDocument();
-
-    await user.click(aiTab);
-    expect(aiTab).toHaveAttribute("aria-selected", "true");
-    const panel = screen.getByRole("tabpanel", { name: "AI Tailor Chat" });
+      screen.queryByRole("tablist", { name: "Vizify workspace tools" }),
+    ).not.toBeInTheDocument();
     expect(
-      within(panel).getByRole("group", { name: "Illustrative AI rewrite preview" }),
+      screen.getByRole("heading", { name: "Clean structure that never breaks." }),
     ).toBeVisible();
-    expect(
-      within(panel).getByText("Honest AI rewrites with posting receipts."),
-    ).toBeInTheDocument();
-    expect(within(panel).getByText(/planned flow/)).toBeInTheDocument();
-    expect(
-      within(panel).getByRole("button", { name: "Open AI Tailor Chat (in development)" }),
-    ).toBeDisabled();
-    expect(within(panel).getByText(/Example rewrite/)).toBeInTheDocument();
-
-    expect(within(panel).queryByText("ATS Observer")).not.toBeInTheDocument();
-
-    await user.click(buildTab);
-    expect(buildTab).toHaveAttribute("aria-selected", "true");
-    expect(buildPanel).toBeVisible();
+    expect(document.body).not.toHaveTextContent(/\bAI\b/i);
+    expect(screen.queryByRole("button", { name: /AI bullet rewrite/i })).not.toBeInTheDocument();
   });
 
   it("keeps the data-flow view and its active CSV rows in sync with the selected version", async () => {
@@ -257,17 +230,11 @@ describe("Launch page interactions", () => {
     expect(preview.getByText("Frontend Engineer")).toBeInTheDocument();
   });
 
-  it("applies and reverts the floating rewrite shortcut and selects theme suggestions", async () => {
+  it("keeps the original resume bullet and selects theme suggestions", async () => {
     render(<LaunchPage />);
     const user = userEvent.setup();
     const preview = within(document.querySelector(".vizify-preview-column") as HTMLElement);
 
-    await user.click(screen.getByRole("button", { name: "Toggle AI bullet rewrite" }));
-    expect(
-      preview.getByText(/Architected a 34-component React \+ TypeScript UI library/),
-    ).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Toggle AI bullet rewrite" }));
     expect(
       preview.getByText(
         "Built reusable UI components and fixed frontend bugs for the analytics app.",
@@ -279,7 +246,7 @@ describe("Launch page interactions", () => {
     expect(forestAccent).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("supports the editable resume bullet and floating workspace shortcuts", async () => {
+  it("supports the editable resume bullet and role workspace shortcut", async () => {
     render(<LaunchPage />);
     const user = userEvent.setup();
     const shortcuts = within(screen.getByLabelText("Career workspace shortcuts"));
@@ -292,9 +259,7 @@ describe("Launch page interactions", () => {
     expect(
       shortcuts.queryByRole("button", { name: "Switch centerpiece to ATS Match view" }),
     ).not.toBeInTheDocument();
-    const aiShortcut = shortcuts.getByRole("button", { name: "Toggle AI bullet rewrite" });
-    expect(aiShortcut).toHaveClass("cursor-pointer", "size-[60px]");
-    expect(aiShortcut).toHaveAttribute("title", "Apply honest AI bullet rewrite");
+    expect(shortcuts.queryByRole("button", { name: /AI bullet rewrite/i })).not.toBeInTheDocument();
 
     const bullet = screen.getByRole("textbox", { name: "Primary experience bullet" });
     await user.clear(bullet);
@@ -326,11 +291,11 @@ describe("Launch page interactions", () => {
     expect(screen.queryByText("ATS Observer")).not.toBeInTheDocument();
   });
 
-  it("matches the Build & Style reference and its interactive preview controls", async () => {
+  it("shows the workspace demo and its interactive preview controls", async () => {
     render(<LaunchPage />);
     const user = userEvent.setup();
 
-    const panel = screen.getByRole("tabpanel", { name: "Build & Style" });
+    const panel = document.querySelector("#experience") as HTMLElement;
     expect(within(panel).getByText("Dev Patel")).toBeInTheDocument();
     expect(document.querySelector(".vizify-hero-accent-line")).toHaveStyle({
       backgroundColor: "#2563eb",
@@ -385,7 +350,8 @@ describe("Launch page interactions", () => {
       name: "Where is my resume saved, and do I need an account?",
     });
 
-    expect(screen.getAllByRole("button", { name: /ATS score|Tailor Chat/ })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: /ATS score/ })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /Tailor Chat/ })).not.toBeInTheDocument();
     expect(tailoredResumesQuestion).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText(/Keep one master profile/)).toBeInTheDocument();
 

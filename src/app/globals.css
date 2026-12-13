@@ -14,6 +14,17 @@
     scrollbar-gutter: stable;
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
   button,
   input,
   select,
@@ -604,6 +615,17 @@ body {
     grid-template-columns: minmax(0, 1.15fr) minmax(380px, 1fr);
     grid-template-rows: auto;
   }
+
+  /*
+   * Landscape orientation: the page is wider than tall (1123×794 for A4).
+   * Side-by-side doesn't work at that width, so stack preview above form.
+   * The preview section uses order-1 and the form uses order-2, so stacking
+   * naturally puts the preview on top without reordering the DOM.
+   */
+  .simple-resume-layout[data-preview-orientation="landscape"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
 }
 
 .resume-fluid-shell {
@@ -613,6 +635,75 @@ body {
 @media (min-width: 1600px) {
   .resume-fluid-shell {
     max-width: 88vw;
+  }
+}
+
+/* ─── Skeleton: delayed reveal ───────────────────────────────────────────── */
+/*
+ * .skeleton-delayed keeps skeletons invisible for 150 ms.
+ * Pages that load faster than 150 ms (e.g. cached SSR) show real content
+ * directly — no flash of gray boxes at all.
+ */
+@keyframes viz-skeleton-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.skeleton-delayed {
+  opacity: 0;
+  animation: viz-skeleton-appear 180ms ease-out 150ms forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-delayed {
+    /* Still delay, but skip the fade to respect user preference. */
+    animation-duration: 1ms;
+  }
+}
+
+/* ─── Skeleton shimmer ───────────────────────────────────────────────────── */
+/* Uses transform: translateX so only compositing runs — no layout or paint. */
+@keyframes viz-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.viz-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--uber-bg-secondary, #eeeeee);
+}
+
+.viz-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 100%
+  );
+  animation: viz-shimmer 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viz-skeleton::after {
+    animation: none;
+    display: none;
+  }
+}
+
+/* ─── Focus ring utility ─────────────────────────────────────────────────── */
+@layer utilities {
+  .focus-ring {
+    @apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#276ef1];
   }
 }
 
@@ -637,4 +728,21 @@ body {
 
 .viz-scroll::-webkit-scrollbar-thumb:hover {
   background: #a1a1aa;
+}
+
+/* ─── Hero accent: register as a typed CSS property so it cross-fades (#10) */
+@property --hero-accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #276ef1;
+}
+
+.hero-accent-scope {
+  transition: --hero-accent 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-accent-scope {
+    transition: none;
+  }
 }

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { notFound, redirect } from "next/navigation";
 import Playground from "@/components/Playground";
+import { EditorShellSkeleton } from "@/components/editor/EditorShellSkeleton";
 import { getEditorThemes } from "@/lib/editor-themes";
 import { ProjectReadError, readProjectForUser } from "@/lib/project-server";
 import { currentUser } from "@/lib/session";
@@ -13,7 +14,7 @@ async function ProjectEditorContent({ params }: { params: Promise<{ projectId: s
   const { projectId } = await params;
   const next = `/editor/${encodeURIComponent(projectId)}`;
   const user = await currentUser();
-  if (!user) redirect(`/sign-in?next=${encodeURIComponent(next)}`);
+  if (!user) redirect(`/sign-in?next=${encodeURIComponent(next)}&reason=auth_required`);
 
   let initialProject: CloudProject | null = null;
   let initialProjectError = "";
@@ -44,7 +45,7 @@ async function ProjectEditorContent({ params }: { params: Promise<{ projectId: s
 
 export default function ProjectEditorPage({ params }: { params: Promise<{ projectId: string }> }) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<EditorShellSkeleton />}>
       <ProjectEditorContent params={params} />
     </Suspense>
   );

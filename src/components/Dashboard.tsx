@@ -233,7 +233,15 @@ export default function Dashboard({
               (saved.work[view]?.csv !== null || saved.work[view]?.css !== null),
           );
 
-          if (draftViews.length > 0 || localGuestProjects.length > 0) {
+          // Guest projects that already have a cloudId pointing to an existing
+          // cloud project don't need migrating — skip them so they don't consume
+          // quota slots or trigger a spurious "limit reached" notice.
+          const existingCloudIds = new Set(result.map((p) => p.id));
+          const unmigrated = localGuestProjects.filter(
+            (gp) => !gp.cloudId || !existingCloudIds.has(gp.cloudId),
+          );
+
+          if (draftViews.length > 0 || unmigrated.length > 0) {
             setMigratingDraft(true);
             void (async () => {
               const created: CloudProject[] = [];
@@ -250,8 +258,8 @@ export default function Dashboard({
                   );
                 }
               };
-              for (const guestProject of localGuestProjects) {
-                if (guestProject.cloudId) continue;
+              for (const guestProject of unmigrated) {
+                if (guestProject.cloudId && existingCloudIds.has(guestProject.cloudId)) continue;
                 if (quotaReached || remainingSlots <= 0) {
                   showQuotaNotice();
                   break;
@@ -632,24 +640,24 @@ export default function Dashboard({
               Close
             </Button>
           ) : (
-            <div className="h-9 w-28 animate-pulse rounded-lg bg-white/10" aria-hidden="true" />
+            <div className="h-9 w-28 viz-skeleton rounded-lg bg-white/10" aria-hidden="true" />
           )}
         </header>
         <section className="mx-auto max-w-[1200px] px-[20px] py-[40px] sm:px-[40px] sm:py-[44px]">
-          <div className="h-3 w-32 animate-pulse rounded bg-[#e2e2e2]" aria-hidden="true" />
+          <div className="h-3 w-32 viz-skeleton rounded bg-[#e2e2e2]" aria-hidden="true" />
           <div
-            className="mt-5 h-10 w-full max-w-64 animate-pulse rounded bg-[#e2e2e2]"
+            className="mt-5 h-10 w-full max-w-64 viz-skeleton rounded bg-[#e2e2e2]"
             aria-hidden="true"
           />
           <div
-            className="mt-3 h-4 max-w-[620px] animate-pulse rounded bg-[#e2e2e2]"
+            className="mt-3 h-4 max-w-[620px] viz-skeleton rounded bg-[#e2e2e2]"
             aria-hidden="true"
           />
           <div className="mt-10 grid gap-[16px] sm:grid-cols-2 lg:grid-cols-3">
             {[0, 1, 2].map((item) => (
               <div
                 key={item}
-                className="h-[240px] animate-pulse rounded-[12px] border border-[#e2e2e2] bg-white"
+                className="h-[240px] viz-skeleton rounded-[12px] border border-[#e2e2e2]"
                 aria-hidden="true"
               />
             ))}
@@ -851,7 +859,7 @@ export default function Dashboard({
               {visibleGuestProjects.map((project) => (
                 <article
                   key={project.id}
-                  className="group overflow-hidden rounded-[12px] border border-[#e2e2e2] bg-white transition-colors duration-200 hover:border-[#000000]"
+                  className="group overflow-hidden rounded-[12px] border border-[#e2e2e2] bg-white transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-[#cbcbcb] hover:shadow-[0_8px_24px_-8px_rgba(0,0,0,0.14)] active:translate-y-0 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                 >
                   <div className="relative flex h-[228px] items-start justify-center overflow-hidden bg-[#f6f6f6]">
                     <ResumeProjectThumbnail
@@ -966,7 +974,7 @@ export default function Dashboard({
               {[0, 1, 2].map((item) => (
                 <div
                   key={item}
-                  className="h-[76px] animate-pulse rounded-[12px] border border-[#e2e2e2] bg-white"
+                  className="h-[76px] viz-skeleton rounded-[12px] border border-[#e2e2e2]"
                   aria-hidden="true"
                 />
               ))}
@@ -1347,7 +1355,7 @@ export default function Dashboard({
             {[0, 1, 2].map((item) => (
               <div
                 key={item}
-                className="h-[240px] animate-pulse rounded-[12px] border border-[#e2e2e2] bg-white"
+                className="h-[240px] viz-skeleton rounded-[12px] border border-[#e2e2e2]"
               />
             ))}
           </div>
@@ -1401,7 +1409,7 @@ export default function Dashboard({
             {visibleProjects.map((project) => (
               <article
                 key={project.id}
-                className="group overflow-hidden rounded-[12px] border border-[#e2e2e2] bg-white transition-colors duration-200 hover:border-[#000000]"
+                className="group overflow-hidden rounded-[12px] border border-[#e2e2e2] bg-white transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-[#cbcbcb] hover:shadow-[0_8px_24px_-8px_rgba(0,0,0,0.14)] active:translate-y-0 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
               >
                 <div className="relative flex h-[228px] items-start justify-center overflow-hidden bg-[#f6f6f6]">
                   {project.view === "resume" ? (

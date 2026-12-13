@@ -1,11 +1,13 @@
-import Link from "next/link";
+import { SystemStateShell } from "@/components/ui/SystemStateShell";
+
 export default function NotFound() {
   return (
-    <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
-      <h2 className="text-xl font-semibold">Page not found</h2>
-      <Link href="/" className="uber-btn-primary px-4 py-2">
-        Go home
-      </Link>
-    </div>
+    <SystemStateShell
+      code="404"
+      title="Page not found"
+      description="The page you're looking for doesn't exist or may have moved."
+      primaryAction={{ label: "Open Editor", href: "/editor" }}
+      secondaryAction={{ label: "Back to Home", href: "/" }}
+    />
   );
 }

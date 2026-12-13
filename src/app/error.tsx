@@ -1,17 +1,26 @@
 "use client";
+
+import { useEffect } from "react";
+import { SystemStateShell } from "@/components/ui/SystemStateShell";
+
 export default function Error({
+  error,
   reset,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  useEffect(() => {
+    console.error("[Vizify error boundary]", error);
+  }, [error]);
+
   return (
-    <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 p-10 text-center">
-      <h2 className="text-xl font-semibold">Something went wrong</h2>
-      <p className="text-sm text-zinc-600">Your resume is saved locally. Try again.</p>
-      <button onClick={reset} className="uber-btn-primary px-4 py-2">
-        Try again
-      </button>
-    </div>
+    <SystemStateShell
+      code="Error"
+      title="Something went wrong"
+      description="We hit an unexpected error loading this page. Your saved work is safe."
+      primaryAction={{ label: "Try again", onClick: reset }}
+      secondaryAction={{ label: "Back to Home", href: "/" }}
+    />
   );
 }

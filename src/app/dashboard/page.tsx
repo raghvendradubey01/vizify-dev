@@ -13,7 +13,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   await connection();
   const { newProject } = await searchParams;
   const user = await currentUser();
-  if (!user) redirect("/");
+  if (!user) redirect("/sign-in?next=%2Fdashboard&reason=sign_in_required");
 
   const resumeTheme = loadResumeThemes().find((theme) => theme.id === DEFAULT_RESUME_THEME_ID);
   let initialProjects: CloudProject[] | undefined;

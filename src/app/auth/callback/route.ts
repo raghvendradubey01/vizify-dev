@@ -10,7 +10,7 @@ export async function GET(request: Request) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (error) {
       const signIn = new URL("/sign-in", origin);
-      signIn.searchParams.set("error", "We could not complete sign-in. Please try again.");
+      signIn.searchParams.set("error", "auth_callback_failed");
       signIn.searchParams.set("next", safeNextPath(searchParams.get("next")));
       return NextResponse.redirect(signIn);
     }

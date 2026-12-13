@@ -12,7 +12,8 @@ import {
   MenuItems,
 } from "@headlessui/react";
 import liveDot from "@/assets/icons/live-dot.svg";
-import Button, { buttonClass } from "@/components/Button";
+import Button from "@/components/Button";
+import { StateCard } from "@/components/ui/StateCard";
 import Dashboard from "@/components/Dashboard";
 import EditorPane from "@/components/EditorPane";
 import ExportMenu from "@/components/ExportMenu";
@@ -348,16 +349,25 @@ export default function Playground({
   projectId,
   initialProject,
   initialProjectError = "",
+  initialGuestProjectId = null,
+  initialTemplate = null,
 }: {
   themes: Theme[];
   resumeThemes: ThemeOption[];
   projectId?: string;
   initialProject?: CloudProject;
   initialProjectError?: string;
+  /** Passed from the Server Component to avoid useSearchParams() on /editor */
+  initialGuestProjectId?: string | null;
+  /** Passed from the Server Component to avoid useSearchParams() on /editor */
+  initialTemplate?: string | null;
 }) {
   const searchParams = useSearchParams();
   const requestedProjectId = projectId ?? searchParams.get("p");
-  const requestedGuestProjectId = searchParams.get("guestProject");
+  // Prefer server-passed values; fall back to searchParams only for other
+  // query params (guest, profession) that don't trigger a Suspense boundary
+  // issue because they aren't the primary cause of the skeleton flash.
+  const requestedGuestProjectId = initialGuestProjectId ?? searchParams.get("guestProject");
   const [view, setView] = useState<View>(initialProject?.view ?? DEFAULT_VIEW);
   const defaultResumeTheme =
     resumeThemes.find((theme) => theme.id === DEFAULT_RESUME_THEME_ID) ?? resumeThemes[0];
@@ -402,6 +412,11 @@ export default function Playground({
   const [guestDraftBannerVisible, setGuestDraftBannerVisible] = useState(true);
   const [guestSession, setGuestSession] = useState({ mode: false, resolved: false });
   const [quickSwitchOpen, setQuickSwitchOpen] = useState(false);
+  // When a guestProject is known at render time (server-passed prop), we can
+  // read localStorage synchronously in useLayoutEffect — before the browser
+  // paints — so the user never sees the default "Alex Morgan" data flash.
+  // isProjectReady starts false only when we have a guest project id to load.
+  const [isProjectReady, setIsProjectReady] = useState(!initialGuestProjectId);
   const previewFrameRef = useRef<HTMLIFrameElement>(null);
   const simplePreviewViewportRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -446,6 +461,40 @@ export default function Playground({
   useLayoutEffect(() => {
     userIdRef.current = userId;
   }, [userId]);
+
+  // Synchronously hydrate guest project data from localStorage before the first
+  // paint so the user never sees the default sample data flash on /editor?guestProject=…
+  // useLayoutEffect runs before the browser commits the DOM, so the component
+  // stays at opacity-0 until we've loaded the right data (< 1 ms in practice).
+  useLayoutEffect(() => {
+    if (!initialGuestProjectId) return;
+
+    const guestProject = getGuestProject(initialGuestProjectId);
+    if (guestProject) {
+      const projectCss =
+        resolveResumeThemeCss(resumeThemes, guestProject.themeId, guestProject.css) ??
+        guestProject.css;
+      const next = {
+        ...dataRef.current,
+        resume: { csv: guestProject.csv, css: projectCss },
+      };
+      dataRef.current = next;
+      setData(next);
+      setView("resume");
+      viewRef.current = "resume";
+      setProjectName(guestProject.name);
+      setNameDraft(guestProject.name);
+      photoRef.current = guestProject.photo;
+      setPhoto(guestProject.photo);
+      setStatus("saved");
+      setLoaded(true);
+    }
+
+    setIsProjectReady(true);
+    // We intentionally run this only once at mount — the values from the server
+    // are stable and re-running would clobber user edits.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [cloudReady, setCloudReady] = useState(Boolean(initialProject));
   const projectPending = Boolean(
     requestedProjectId && ((!initialProject && userLoading) || (user && !cloudReady)),
@@ -1848,26 +1897,20 @@ export default function Playground({
   if (requestedProjectId && projectLoadError) {
     return (
       <main className="grid min-h-screen place-items-center bg-sunken p-[24px]">
-        <section className="w-full max-w-[520px] rounded-[16px] border border-line bg-surface p-[32px] text-center shadow-sm">
-          <h1 className="text-[24px] font-bold text-ink">Could not open this project</h1>
-          <p role="alert" className="mt-[12px] text-[14px] text-red-700">
-            {projectLoadError}
-          </p>
-          <div className="mt-[24px] grid gap-[12px]">
-            <Button
-              className="w-full"
-              onClick={() => {
-                setProjectLoadError("");
-                setProjectLoadAttempt((attempt) => attempt + 1);
-              }}
-            >
-              Try again
-            </Button>
-            <Link href="/dashboard" className={`${buttonClass("outline")} w-full`}>
-              Back to My Resumes
-            </Link>
-          </div>
-        </section>
+        <StateCard
+          headingLevel="h1"
+          title="Could not open this project"
+          description={projectLoadError}
+          variant="error"
+          primaryAction={{
+            label: "Try again",
+            onClick: () => {
+              setProjectLoadError("");
+              setProjectLoadAttempt((attempt) => attempt + 1);
+            },
+          }}
+          secondaryAction={{ label: "Back to My Resumes", href: "/dashboard" }}
+        />
       </main>
     );
   }
@@ -1880,10 +1923,13 @@ export default function Playground({
         <header className="h-[58px] bg-[#0D0D0D]" aria-hidden="true" />
         <div className="mx-auto grid max-w-[1406px] gap-4 p-4 sm:p-8 lg:grid-cols-[minmax(280px,440px)_1fr]">
           <div
-            className="h-[70vh] animate-pulse rounded-xl border border-[#e2e2e2] bg-white"
+            className="h-[70vh] motion-safe:animate-pulse rounded-xl border border-[#e2e2e2] bg-white"
             aria-hidden="true"
           />
-          <div className="h-[70vh] animate-pulse rounded-xl bg-[#e7e9e2]" aria-hidden="true" />
+          <div
+            className="h-[70vh] motion-safe:animate-pulse rounded-xl bg-[#e7e9e2]"
+            aria-hidden="true"
+          />
         </div>
       </main>
     );
@@ -1894,8 +1940,8 @@ export default function Playground({
       inert={!loaded || projectPending || !guestSession.resolved}
       className={
         simpleResumeMode
-          ? "flex min-h-dvh flex-col overflow-x-clip bg-[#f6f6f6]"
-          : "flex h-dvh flex-col overflow-hidden bg-[#f6f6f6]"
+          ? `flex min-h-dvh flex-col overflow-x-clip bg-[#f6f6f6] motion-reduce:transition-none transition-opacity duration-150 ease-out ${isProjectReady ? "opacity-100" : "opacity-0"}`
+          : `flex h-dvh flex-col overflow-hidden bg-[#f6f6f6] motion-reduce:transition-none transition-opacity duration-150 ease-out ${isProjectReady ? "opacity-100" : "opacity-0"}`
       }
     >
       <header
@@ -2456,7 +2502,13 @@ export default function Playground({
             tabIndex={view === "resume" ? 0 : undefined}
             className={
               simpleResumeMode
-                ? `min-w-0 flex flex-col self-stretch min-[900px]:order-2 ${simpleMobilePreview ? "hidden min-[900px]:flex" : "flex"}`
+                ? `min-w-0 flex flex-col self-stretch min-[900px]:order-2 ${
+                    simpleMobilePreview && resumeStyle.orientation === "portrait"
+                      ? "hidden min-[900px]:flex"
+                      : simpleMobilePreview && resumeStyle.orientation === "landscape"
+                        ? "hidden min-[900px]:flex"
+                        : "flex"
+                  }`
                 : "flex min-h-[480px] w-full shrink-0 flex-col gap-[8px] sm:min-h-[560px] lg:min-h-0 lg:w-(--sidebar-w) lg:flex-none"
             }
           >
@@ -2641,7 +2693,11 @@ export default function Playground({
           <section
             className={`${
               simpleResumeMode
-                ? `h-[calc(100dvh-104px)] min-h-0 min-w-0 flex flex-col self-start overflow-hidden rounded-xl border border-[#e2e2e2] bg-[#f6f6f6] min-[900px]:sticky min-[900px]:top-[84px] min-[900px]:order-1 ${simpleMobilePreview ? "flex" : "hidden min-[900px]:flex"}`
+                ? `min-h-0 min-w-0 flex flex-col self-start overflow-hidden rounded-xl border border-[#e2e2e2] bg-[#f6f6f6] min-[900px]:order-1 ${
+                    resumeStyle.orientation === "portrait"
+                      ? "h-[calc(100dvh-104px)] min-[900px]:sticky min-[900px]:top-[84px]"
+                      : "w-full"
+                  } ${simpleMobilePreview ? "flex" : "hidden min-[900px]:flex"}`
                 : "flex min-h-[65vh] min-w-px shrink-0 flex-col overflow-clip rounded-[12px] bg-surface lg:min-h-0 lg:flex-1"
             }`}
           >
@@ -2720,7 +2776,9 @@ export default function Playground({
               ref={simplePreviewViewportRef}
               className={
                 simpleResumeMode
-                  ? `viz-scroll flex min-h-0 flex-1 overflow-auto bg-[#f6f6f6] py-4 ${simplePreviewPageWidth > 794 ? "px-0" : "px-2"}`
+                  ? `viz-scroll flex min-h-0 flex-1 overflow-auto bg-[#f6f6f6] py-4 ${
+                      resumeStyle.orientation === "landscape" ? "px-0" : "px-2"
+                    }`
                   : "flex min-h-0 flex-1"
               }
             >
