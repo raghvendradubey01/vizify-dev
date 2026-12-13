@@ -112,7 +112,7 @@ export default function SignIn({
     const destination = getDestination();
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: getCallbackUrl(destination) },
+      options: { redirectTo: `${window.location.origin}/auth/callback` },
     });
     if (error) setError(error.message);
   }

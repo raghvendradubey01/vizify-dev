@@ -5,14 +5,16 @@
  *   LEFT  → Live Preview (A4 sheet)
  *   RIGHT → Form / builder panel
  *
- * Uses .skeleton-delayed so the skeleton never flashes on fast (<150 ms) loads.
- * Used as the <Suspense> fallback on /editor/[projectId] and re-exported from
- * the route-level loading.tsx files.
+ * Pass `immediate` to skip the 150 ms delay (use when the skeleton replaces
+ * already-visible content, e.g. the projectPending state inside Playground).
+ * Without `immediate` the skeleton uses .skeleton-delayed so it never flashes
+ * on fast (<150 ms) loads — but on a full reload this means a white screen
+ * for 150 ms, so Suspense fallbacks should pass `immediate`.
  */
-export function EditorShellSkeleton() {
+export function EditorShellSkeleton({ immediate }: { immediate?: boolean } = {}) {
   return (
     <div
-      className="skeleton-delayed flex min-h-dvh flex-col bg-[#f6f6f6]"
+      className={`${immediate ? "" : "skeleton-delayed "}flex min-h-dvh flex-col bg-[#f6f6f6]`}
       aria-busy="true"
       aria-label="Loading editor"
     >

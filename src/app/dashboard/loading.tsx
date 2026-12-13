@@ -1,10 +1,6 @@
 export default function DashboardLoading() {
   return (
-    <main
-      aria-busy="true"
-      aria-label="Loading your projects"
-      className="skeleton-delayed min-h-screen bg-[#ffffff]"
-    >
+    <main aria-busy="true" aria-label="Loading your projects" className="min-h-screen bg-[#ffffff]">
       {/* Header skeleton */}
       <header className="flex min-h-[64px] items-center justify-between border-b border-white/10 bg-[#000000] px-[20px] sm:px-[40px]">
         <div className="h-[28px] w-[80px] motion-safe:animate-pulse rounded-[6px] bg-white/10" />

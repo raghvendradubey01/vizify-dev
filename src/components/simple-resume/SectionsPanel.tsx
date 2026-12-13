@@ -117,8 +117,16 @@ export default function SectionsPanel({
       aria-label="Sections"
       className="m-4 rounded-xl border border-[#e1e6dc] bg-white p-5 sm:p-6 min-[900px]:m-0 min-[900px]:flex-1"
     >
-      <div className="rounded-lg bg-[#eff3fe] p-4">
-        <p className="text-xs font-semibold text-[#276ef1]">
+      <div className="rounded-lg bg-[#f0f4f8] p-4">
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 16 16"
+            className="size-3.5 shrink-0 text-[#276ef1]"
+            fill="currentColor"
+          >
+            <path d="M8 0 9.5 6.5 16 8l-6.5 1.5L8 16l-1.5-6.5L0 8l6.5-1.5Z" />
+          </svg>
           Built for {data.profile.title || "your profession"}
         </p>
         <p className="mt-2 text-sm leading-6 text-ink3">
