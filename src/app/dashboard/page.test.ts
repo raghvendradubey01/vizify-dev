@@ -22,7 +22,7 @@ describe("dashboard route", () => {
     mocks.redirect.mockClear();
   });
 
-  it("sends signed-out visitors to the landing page", async () => {
+  it("sends signed-out visitors to sign-in", async () => {
     mocks.currentUser.mockResolvedValue(null);
 
     await expect(
@@ -30,8 +30,10 @@ describe("dashboard route", () => {
         params: Promise.resolve({}),
         searchParams: Promise.resolve({ newProject: undefined }),
       }),
-    ).rejects.toThrow("NEXT_REDIRECT:/");
+    ).rejects.toThrow("NEXT_REDIRECT:/sign-in?next=%2Fdashboard&reason=sign_in_required");
 
-    expect(mocks.redirect).toHaveBeenCalledWith("/");
+    expect(mocks.redirect).toHaveBeenCalledWith(
+      "/sign-in?next=%2Fdashboard&reason=sign_in_required",
+    );
   });
 });
