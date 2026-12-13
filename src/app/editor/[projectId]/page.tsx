@@ -45,7 +45,7 @@ async function ProjectEditorContent({ params }: { params: Promise<{ projectId: s
 
 export default function ProjectEditorPage({ params }: { params: Promise<{ projectId: string }> }) {
   return (
-    <Suspense fallback={<EditorShellSkeleton />}>
+    <Suspense fallback={<EditorShellSkeleton immediate />}>
       <ProjectEditorContent params={params} />
     </Suspense>
   );

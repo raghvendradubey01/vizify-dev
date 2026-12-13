@@ -16,6 +16,7 @@ import Button from "@/components/Button";
 import { StateCard } from "@/components/ui/StateCard";
 import Dashboard from "@/components/Dashboard";
 import EditorPane from "@/components/EditorPane";
+import { EditorShellSkeleton } from "@/components/editor/EditorShellSkeleton";
 import ExportMenu from "@/components/ExportMenu";
 import { download, printHtml } from "@/lib/export";
 import { ChevronDownIcon, DownloadIcon, EyeIcon, SaveIcon, UploadIcon } from "@/components/Icons";
@@ -1915,24 +1916,10 @@ export default function Playground({
     );
   }
   if (requestedProjectId && projectPending) {
-    return (
-      <main aria-busy="true" className="min-h-dvh bg-[#f6f6f6]">
-        <div className="sr-only" role="status">
-          Loading resume
-        </div>
-        <header className="h-[58px] bg-[#0D0D0D]" aria-hidden="true" />
-        <div className="mx-auto grid max-w-[1406px] gap-4 p-4 sm:p-8 lg:grid-cols-[minmax(280px,440px)_1fr]">
-          <div
-            className="h-[70vh] motion-safe:animate-pulse rounded-xl border border-[#e2e2e2] bg-white"
-            aria-hidden="true"
-          />
-          <div
-            className="h-[70vh] motion-safe:animate-pulse rounded-xl bg-[#e7e9e2]"
-            aria-hidden="true"
-          />
-        </div>
-      </main>
-    );
+    return <EditorShellSkeleton immediate />;
+  }
+  if (!isProjectReady) {
+    return <EditorShellSkeleton immediate />;
   }
   return (
     <div
@@ -1940,8 +1927,8 @@ export default function Playground({
       inert={!loaded || projectPending || !guestSession.resolved}
       className={
         simpleResumeMode
-          ? `flex min-h-dvh flex-col overflow-x-clip bg-[#f6f6f6] motion-reduce:transition-none transition-opacity duration-150 ease-out ${isProjectReady ? "opacity-100" : "opacity-0"}`
-          : `flex h-dvh flex-col overflow-hidden bg-[#f6f6f6] motion-reduce:transition-none transition-opacity duration-150 ease-out ${isProjectReady ? "opacity-100" : "opacity-0"}`
+          ? "flex min-h-dvh flex-col overflow-x-clip bg-[#f6f6f6]"
+          : "flex h-dvh flex-col overflow-hidden bg-[#f6f6f6]"
       }
     >
       <header
@@ -2110,7 +2097,7 @@ export default function Playground({
                 onRetry={() => (status === "conflict" ? setConflictOpen(true) : void retrySave())}
               />
             ) : null}
-            {!userId && !(guestResumeMode && status === "saved") && (
+            {!userId && !guestResumeMode && (
               <Link
                 href={`/sign-in?next=${encodeURIComponent(requestedGuestProjectId || guestResumeMode ? "/dashboard" : requestedProjectId ? `/editor/${encodeURIComponent(requestedProjectId)}` : "/editor")}`}
                 className="hidden h-9 shrink-0 items-center rounded-md border border-[#276ef1]/50 px-3 text-[13px] font-medium text-[#276ef1] transition-colors hover:bg-[#276ef1]/10 sm:inline-flex"

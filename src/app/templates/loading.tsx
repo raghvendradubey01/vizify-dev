@@ -3,7 +3,7 @@ export default function TemplatesLoading() {
     <main
       aria-busy="true"
       aria-label="Loading templates"
-      className="skeleton-delayed min-h-screen bg-sunken"
+      className="min-h-screen bg-sunken"
     >
       {/* Header */}
       <header className="flex h-[64px] items-center border-b border-line bg-surface px-[24px] sm:px-[40px]">
