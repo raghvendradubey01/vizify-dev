@@ -35,7 +35,9 @@ describe("Design Studio", () => {
       screen.getByRole("button", { name: "Set accent color to Obsidian Slate" }),
     ).toHaveAttribute("aria-pressed", "false");
 
-    fireEvent.click(screen.getByRole("button", { name: "Select Margin resume theme" }));
+    const marginTheme = screen.getByRole("button", { name: "Select Margin resume theme" });
+    expect(marginTheme).toHaveClass("cursor-pointer");
+    fireEvent.click(marginTheme);
     expect(onThemeChange).toHaveBeenCalledWith("resume-margin");
     expect(onStyleChange).toHaveBeenCalledWith({
       ...DEFAULT_RESUME_STYLE,
@@ -89,7 +91,7 @@ describe("Design Studio", () => {
     });
   });
 
-  it("keeps theme selection unavailable while custom CSS is active", () => {
+  it("allows replacing custom CSS by selecting a theme", () => {
     const onThemeChange = vi.fn();
 
     render(
@@ -105,10 +107,15 @@ describe("Design Studio", () => {
     );
 
     const themeButton = screen.getByRole("button", { name: "Select Boardroom resume theme" });
-    expect(themeButton).toHaveAttribute("aria-disabled", "true");
+    expect(themeButton).not.toHaveAttribute("aria-disabled", "true");
+    expect(themeButton).toHaveClass("cursor-pointer");
+    expect(themeButton).toHaveAttribute(
+      "title",
+      "Selecting a theme replaces the active custom stylesheet.",
+    );
 
     fireEvent.click(themeButton);
-    expect(onThemeChange).not.toHaveBeenCalled();
+    expect(onThemeChange).toHaveBeenCalledWith("resume-boardroom");
   });
 
   it("offers Minimal, Editorial, and Modern style presets alongside layout themes", () => {
@@ -141,7 +148,9 @@ describe("Design Studio", () => {
       "false",
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Select Editorial resume style" }));
+    const editorialStyle = screen.getByRole("button", { name: "Select Editorial resume style" });
+    expect(editorialStyle).toHaveClass("cursor-pointer");
+    fireEvent.click(editorialStyle);
     expect(onThemeChange).toHaveBeenCalledWith(DEFAULT_RESUME_THEME_ID);
     expect(onStyleChange).toHaveBeenCalledWith({
       ...DEFAULT_RESUME_STYLE,

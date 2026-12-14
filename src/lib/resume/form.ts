@@ -890,6 +890,8 @@ export function applyResumeStyle(css: string, value: ResumeStyleSettings): strin
   const style = normalizeResumeStyle(value);
   const bodyFont = resumeFontStack(style.bodyFont ?? "Inter");
   const headingFont = resumeFontStack(style.headingFont ?? "Inter");
+  const headingWeight =
+    style.fontWeight === "regular" ? 400 : style.fontWeight === "bold" ? 700 : 500;
   const paperDimensions =
     style.paperSize === "A4"
       ? style.orientation === "portrait"
@@ -963,7 +965,7 @@ export function applyResumeStyle(css: string, value: ResumeStyleSettings): strin
 }
 .resume .r-head h1,
 .resume .r-sec h2 {
-  font-weight: ${style.fontWeight === "regular" ? 400 : style.fontWeight === "bold" ? 700 : 500} !important;
+  font-weight: ${headingWeight} !important;
 }
 .resume .r-head h1,
 .resume .r-role,
@@ -1011,6 +1013,10 @@ ${columnCss}
 ${sectionOrderCss}
 ${hiddenSectionCss}
 ${RESUME_STYLE_LAYOUTS[style.typography] ?? ""}
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-head h1,
+html body .resume:not(.resume--graphic):not(.resume--uiux) .r-sec h2 {
+  font-weight: ${headingWeight} !important;
+}
 .resume .r-sec,
 .resume .r-entry {
   break-inside: ${style.keepSectionsTogether ? "avoid-page" : "auto"};

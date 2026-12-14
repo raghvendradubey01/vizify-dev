@@ -233,17 +233,14 @@ export default function StyleSection({
                     type="button"
                     title={
                       customCss
-                        ? "Custom styles are kept while this stylesheet is active."
+                        ? "Selecting a theme replaces the active custom stylesheet."
                         : item.hint
                           ? `${themeDescriptions[item.id] ?? item.name} ${item.hint}`
                           : (themeDescriptions[item.id] ?? item.name)
                     }
                     aria-pressed={themeId === item.id}
-                    aria-disabled={customCss}
-                    onClick={() => {
-                      if (!customCss) onThemeChange(item.id);
-                    }}
-                    className={`min-w-0 rounded-lg border p-2 text-left transition-colors ${
+                    onClick={() => onThemeChange(item.id)}
+                    className={`min-w-0 cursor-pointer rounded-lg border p-2 text-left transition-colors ${
                       themeId === item.id
                         ? "border-[#276ef1] bg-[#eff3fe] text-ink"
                         : "border-line bg-[#f6f6f6] text-ink hover:border-[#276ef1]"

@@ -130,19 +130,16 @@ export default function DesignStudioPanel({
               type="button"
               aria-label={`Select ${theme.name} resume theme`}
               aria-pressed={!selectedQuickStyle && themeId === theme.id}
-              aria-disabled={customCss}
               title={
                 customCss
-                  ? "Custom styles are kept while this stylesheet is active."
+                  ? "Selecting a theme replaces the active custom stylesheet."
                   : (themeDescriptions[theme.id] ?? theme.hint ?? theme.name)
               }
               onClick={() => {
-                if (!customCss) {
-                  if (selectedQuickStyle) onStyleChange({ ...style, typography: "custom" });
-                  onThemeChange(theme.id);
-                }
+                if (selectedQuickStyle) onStyleChange({ ...style, typography: "custom" });
+                onThemeChange(theme.id);
               }}
-              className={`min-w-0 rounded-lg border p-2 text-left transition-colors ${
+              className={`min-w-0 cursor-pointer rounded-lg border p-2 text-left transition-colors ${
                 !selectedQuickStyle && themeId === theme.id
                   ? "border-[#276ef1] bg-[#eff3fe]"
                   : "border-line bg-[#f6f6f6] hover:border-[#276ef1]"
@@ -208,7 +205,7 @@ export default function DesignStudioPanel({
                     bodyFont: preset.bodyFont,
                   });
                 }}
-                className={`min-w-0 rounded-lg border p-2 text-left transition-colors ${
+                className={`min-w-0 cursor-pointer rounded-lg border p-2 text-left transition-colors ${
                   selected
                     ? "border-[#276ef1] bg-[#eff3fe]"
                     : "border-line bg-[#f6f6f6] hover:border-[#276ef1]"
@@ -261,8 +258,7 @@ export default function DesignStudioPanel({
         </p>
         {customCss && (
           <p className="mt-2 text-xs text-ink3">
-            Custom styles are active. Theme changes are unavailable until the theme stylesheet is
-            restored.
+            Custom styles are active. Selecting a built-in theme replaces the custom stylesheet.
           </p>
         )}
       </div>
