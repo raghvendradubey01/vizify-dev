@@ -2770,50 +2770,44 @@ export default function Playground({
               }
             >
               {simpleResumeMode ? (
-                // Don't mount the iframe until we have a measured viewport width.
-                // Before that measurement arrives (via ResizeObserver in useLayoutEffect),
-                // simplePreviewViewportWidth is 0 and the scale calculation is wrong —
-                // the iframe would render at full page width (794 px) inside a narrower
-                // container, causing the visible right-edge clip on every reload.
-                // A skeleton placeholder holds the space until the first measurement.
-                simplePreviewViewportWidth > 0 ? (
-                  <div
-                    className="mx-auto shrink-0 self-start"
-                    style={{
-                      width: `${simplePreviewRenderWidth * simplePreviewScale}px`,
-                      height: `${simplePreviewFrameHeight * simplePreviewScale}px`,
+                // Always mount the iframe so previewFrameRef stays live for postMessage.
+                // The wrapper is sized to the post-scale dimensions and clips its overflow
+                // so the full-size iframe (which transform:scale doesn't shrink in layout)
+                // never bleeds outside the container — this is what caused the reload clip.
+                // visibility:hidden until the viewport is measured prevents a flash of the
+                // unscaled iframe on the very first paint before the ResizeObserver fires.
+                <div
+                  className="mx-auto shrink-0 self-start overflow-hidden"
+                  style={{
+                    width: `${simplePreviewRenderWidth * simplePreviewScale}px`,
+                    height: `${simplePreviewFrameHeight * simplePreviewScale}px`,
+                    visibility: simplePreviewViewportWidth > 0 ? "visible" : "hidden",
+                  }}
+                >
+                  <iframe
+                    ref={previewFrameRef}
+                    title="Preview"
+                    sandbox="allow-scripts"
+                    scrolling="no"
+                    srcDoc={loaded ? simplePreviewDocument : ""}
+                    onLoad={() => {
+                      previewFrameRef.current?.contentWindow?.postMessage(
+                        {
+                          type: "vizify:resume-preview",
+                          ...simplePreviewUpdate,
+                        },
+                        "*",
+                      );
                     }}
-                  >
-                    <iframe
-                      ref={previewFrameRef}
-                      title="Preview"
-                      sandbox="allow-scripts"
-                      scrolling="no"
-                      srcDoc={loaded ? simplePreviewDocument : ""}
-                      onLoad={() => {
-                        previewFrameRef.current?.contentWindow?.postMessage(
-                          {
-                            type: "vizify:resume-preview",
-                            ...simplePreviewUpdate,
-                          },
-                          "*",
-                        );
-                      }}
-                      className="block origin-top-left bg-white shadow-lg"
-                      style={{
-                        width: `${simplePreviewRenderWidth}px`,
-                        height: `${simplePreviewFrameHeight}px`,
-                        transform: `scale(${simplePreviewScale})`,
-                        transformOrigin: "top left",
-                      }}
-                    />
-                  </div>
-                ) : (
-                  <div
-                    className="mx-auto w-full max-w-[816px] shrink-0 self-start rounded bg-white shadow-lg"
-                    style={{ aspectRatio: "1 / 1.414" }}
+                    className="block origin-top-left bg-white shadow-lg"
+                    style={{
+                      width: `${simplePreviewRenderWidth}px`,
+                      height: `${simplePreviewFrameHeight}px`,
+                      transform: `scale(${simplePreviewScale})`,
+                      transformOrigin: "top left",
+                    }}
                   />
-                )
+                </div>
               ) : (
                 <iframe
                   ref={previewFrameRef}
