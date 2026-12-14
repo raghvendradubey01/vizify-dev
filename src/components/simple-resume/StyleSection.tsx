@@ -232,14 +232,17 @@ export default function StyleSection({
                     key={item.id}
                     type="button"
                     title={
-                      customCss
-                        ? "Selecting a theme replaces the active custom stylesheet."
+                      customCss || style.customCss
+                        ? "Selecting a theme replaces the custom styles."
                         : item.hint
                           ? `${themeDescriptions[item.id] ?? item.name} ${item.hint}`
                           : (themeDescriptions[item.id] ?? item.name)
                     }
                     aria-pressed={themeId === item.id}
-                    onClick={() => onThemeChange(item.id)}
+                    onClick={() => {
+                      if (style.customCss) onStyleChange({ ...style, customCss: "" });
+                      onThemeChange(item.id);
+                    }}
                     className={`min-w-0 cursor-pointer rounded-lg border p-2 text-left transition-colors ${
                       themeId === item.id
                         ? "border-[#276ef1] bg-[#eff3fe] text-ink"

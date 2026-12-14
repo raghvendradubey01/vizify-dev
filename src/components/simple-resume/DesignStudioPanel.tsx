@@ -131,12 +131,18 @@ export default function DesignStudioPanel({
               aria-label={`Select ${theme.name} resume theme`}
               aria-pressed={!selectedQuickStyle && themeId === theme.id}
               title={
-                customCss
-                  ? "Selecting a theme replaces the active custom stylesheet."
+                customCss || style.customCss
+                  ? "Selecting a theme replaces the custom styles."
                   : (themeDescriptions[theme.id] ?? theme.hint ?? theme.name)
               }
               onClick={() => {
-                if (selectedQuickStyle) onStyleChange({ ...style, typography: "custom" });
+                if (selectedQuickStyle || style.customCss) {
+                  onStyleChange({
+                    ...style,
+                    ...(selectedQuickStyle ? { typography: "custom" as const } : {}),
+                    customCss: "",
+                  });
+                }
                 onThemeChange(theme.id);
               }}
               className={`min-w-0 cursor-pointer rounded-lg border p-2 text-left transition-colors ${
@@ -197,12 +203,13 @@ export default function DesignStudioPanel({
                 aria-label={`Select ${quickStyleNames[preset.id]} resume style`}
                 aria-pressed={selected}
                 onClick={() => {
-                  if (!customCss) onThemeChange(DEFAULT_RESUME_THEME_ID);
+                  onThemeChange(DEFAULT_RESUME_THEME_ID);
                   onStyleChange({
                     ...style,
                     typography: preset.id,
                     headingFont: preset.headingFont,
                     bodyFont: preset.bodyFont,
+                    customCss: "",
                   });
                 }}
                 className={`min-w-0 cursor-pointer rounded-lg border p-2 text-left transition-colors ${
@@ -256,9 +263,9 @@ export default function DesignStudioPanel({
             .filter(Boolean)
             .join(" · ") || "Choose a resume style."}
         </p>
-        {customCss && (
+        {(customCss || style.customCss) && (
           <p className="mt-2 text-xs text-ink3">
-            Custom styles are active. Selecting a built-in theme replaces the custom stylesheet.
+            Custom styles are active. Selecting a built-in theme replaces those styles.
           </p>
         )}
       </div>

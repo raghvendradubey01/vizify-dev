@@ -34,6 +34,31 @@ describe("Simple resume style section", () => {
     expect(onThemeChange).toHaveBeenCalledWith("resume-boardroom");
   });
 
+  it("clears advanced custom CSS when selecting a built-in theme", async () => {
+    const onThemeChange = vi.fn();
+    const onStyleChange = vi.fn();
+
+    render(
+      <StyleSection
+        style={{ ...DEFAULT_RESUME_STYLE, customCss: ".resume .r-body { display: none; }" }}
+        onStyleChange={onStyleChange}
+        themeId="resume-plain"
+        onThemeChange={onThemeChange}
+        onResetStyle={vi.fn()}
+        customCss={false}
+        themes={RESUME_THEME_DEFS.map(({ id, name, hint }) => ({ id, name, hint }))}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: /^Boardroom/ }));
+
+    expect(onStyleChange).toHaveBeenCalledWith({
+      ...DEFAULT_RESUME_STYLE,
+      customCss: "",
+    });
+    expect(onThemeChange).toHaveBeenCalledWith("resume-boardroom");
+  });
+
   it("shows the selected accent name and supports palette and custom HEX colors", async () => {
     const onStyleChange = vi.fn();
 
