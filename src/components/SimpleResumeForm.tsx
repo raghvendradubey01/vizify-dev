@@ -140,10 +140,10 @@ export default function SimpleResumeForm({
 
       searchCursorRef.current = { field, offset: match + searchText.length };
       setSearchOpen(false);
-      requestAnimationFrame(() => {
+      setTimeout(() => {
         field.focus();
         field.setSelectionRange(match, match + searchText.length);
-      });
+      }, 0);
       return;
     }
 
