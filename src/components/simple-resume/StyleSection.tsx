@@ -252,7 +252,7 @@ export default function StyleSection({
                   >
                     <span
                       aria-hidden="true"
-                      className={`mx-auto flex h-[92px] w-full flex-col rounded-[5px] border border-line/80 bg-white p-[10px] shadow-sm ${
+                      className={`mx-auto flex h-[92px] w-full flex-col overflow-hidden rounded-[5px] border border-line/80 bg-white p-[10px] shadow-sm ${
                         item.id === "resume-margin" || item.id === "resume-plain"
                           ? "items-center text-center"
                           : "items-start"

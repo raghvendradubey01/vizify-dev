@@ -150,7 +150,7 @@ export default function DesignStudioPanel({
             >
               <span
                 aria-hidden="true"
-                className={`flex h-[92px] flex-col rounded-[5px] border border-line/80 bg-white p-[10px] ${
+                className={`flex h-[92px] flex-col overflow-hidden rounded-[5px] border border-line/80 bg-white p-[10px] ${
                   theme.id === "resume-margin" || theme.id === "resume-plain"
                     ? "items-center text-center"
                     : "items-start"
@@ -216,7 +216,7 @@ export default function DesignStudioPanel({
               >
                 <span
                   aria-hidden="true"
-                  className={`flex h-[92px] flex-col rounded-[5px] border border-line/80 bg-white p-[10px] ${
+                  className={`flex h-[92px] flex-col overflow-hidden rounded-[5px] border border-line/80 bg-white p-[10px] ${
                     preset.id === "editorial-pair" ? "items-center" : "items-start"
                   }`}
                 >
