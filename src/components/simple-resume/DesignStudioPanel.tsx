@@ -50,14 +50,6 @@ const fontFamilies = [
   "IBM Plex Mono",
 ] as const;
 
-const fontDescriptions: Record<(typeof fontFamilies)[number], string> = {
-  "Plus Jakarta Sans": "geometric sans",
-  "DM Sans": "modern sans",
-  Fraunces: "expressive serif",
-  "Source Serif 4": "editorial serif",
-  "IBM Plex Mono": "technical monospace",
-};
-
 const bodySizes = [
   { size: 10, label: "Compact" },
   { size: 11, label: "Balanced" },
@@ -189,6 +181,11 @@ export default function DesignStudioPanel({
                   </span>
                 )}
               </span>
+              {(themeDescriptions[theme.id] ?? theme.hint) && (
+                <span className="mt-1 block min-h-8 text-[10px] leading-4 text-ink3">
+                  {themeDescriptions[theme.id] ?? theme.hint}
+                </span>
+              )}
             </button>
           ))}
           {quickStylePresets.map((preset) => {
@@ -320,16 +317,6 @@ export default function DesignStudioPanel({
               )}
             </select>
           </label>
-        </div>
-        <div className="mt-4 rounded-2xl border border-[#e2e2e2] bg-[#f6f6f6] p-5">
-          <p className="text-lg font-semibold leading-7 text-ink">
-            Good design gets out of the way.
-          </p>
-          <p className="mt-1 text-sm leading-6 text-ink3">
-            Crisp, balanced{" "}
-            {selectedFont === "Inter" ? "clean sans" : fontDescriptions[selectedFont]} ·{" "}
-            {style.textSize} pt body scale.
-          </p>
         </div>
         <div className="mt-4 flex gap-3" role="group" aria-label="Font weight">
           {(["regular", "medium", "bold"] as const).map((weight) => (
