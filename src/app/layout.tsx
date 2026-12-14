@@ -14,9 +14,43 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: "Vizify — Your career deserves more than a resume",
   description:
-    "Build a polished resume with guided forms, live preview, themes, and PDF or HTML export. CSV editing is optional.",
+    "Minimalist resume studio with live themes, Truth-Lock honest AI job tailoring, ATS readability checks, and instant print-ready PDF export.",
+  metadataBase: new URL("https://www.vizify.dev"),
+  alternates: {
+    canonical: "/",
+  },
   icons: {
     icon: "/images/vizify-logo-mark.png",
+  },
+  openGraph: {
+    type: "website",
+    siteName: "Vizify",
+    url: "https://www.vizify.dev/",
+    title: "Vizify — Your career deserves more than a resume",
+    description:
+      "Live themes with auto-reflow, Truth-Lock AI tailoring, ATS readability checks, and instant print-ready PDFs. Free in your browser.",
+    images: [
+      {
+        url: "/og-image.jpg",
+        secureUrl: "https://www.vizify.dev/og-image.jpg",
+        type: "image/jpeg",
+        width: 1200,
+        height: 630,
+        alt: "Vizify — Minimalist AI Resume Studio & Career Platform",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Vizify — Your career deserves more than a resume",
+    description:
+      "Live themes with auto-reflow, Truth-Lock AI tailoring, ATS readability checks, and instant print-ready PDFs.",
+    images: [
+      {
+        url: "https://www.vizify.dev/og-image.jpg",
+        alt: "Vizify — Minimalist AI Resume Studio & Career Platform",
+      },
+    ],
   },
 };
 
