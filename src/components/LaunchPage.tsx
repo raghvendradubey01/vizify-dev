@@ -804,6 +804,41 @@ const footerTargets: Record<string, string> = {
   "Terms of Use": "/terms",
 };
 
+function ProductHuntBanner() {
+  const [dismissed, setDismissed] = useState(false);
+  if (dismissed) return null;
+  return (
+    <div className="relative bg-[#1a1a1a] font-[family-name:var(--font-plus-jakarta)] text-[13px] text-white">
+      <a
+        href="https://www.producthunt.com/products/vizify-2?launch=vizify-2"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex cursor-pointer items-center justify-center gap-[10px] px-[16px] py-[9px] text-center hover:bg-white/5 sm:px-[40px]"
+      >
+        <span
+          aria-hidden="true"
+          className="flex size-[18px] shrink-0 items-center justify-center rounded-full bg-[#da552f] text-[10px] font-bold text-white"
+        >
+          P
+        </span>
+        <span className="text-white/85">
+          Vizify is live on Product Hunt &mdash; support our launch &amp; share what career tools
+          you want next
+        </span>
+        <span className="shrink-0 font-semibold text-[#da552f]">View launch ↗</span>
+      </a>
+      <button
+        type="button"
+        aria-label="Dismiss Product Hunt banner"
+        onClick={() => setDismissed(true)}
+        className="absolute right-[12px] top-1/2 -translate-y-1/2 cursor-pointer text-white/40 transition-colors hover:text-white sm:right-[20px]"
+      >
+        ×
+      </button>
+    </div>
+  );
+}
+
 export default function LaunchPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [workspaceProjects, setWorkspaceProjects] = useState<{
@@ -853,6 +888,7 @@ export default function LaunchPage() {
       id="top"
       className="vizify-landing relative min-h-screen overflow-x-clip bg-paper text-ink"
     >
+      <ProductHuntBanner />
       <header className="sticky top-0 z-30 flex h-[64px] items-center justify-between border-b border-white/10 bg-black px-[16px] font-[family-name:var(--font-plus-jakarta)] text-white backdrop-blur-md sm:px-[40px]">
         <Link href="/" aria-label="Vizify home" className="relative z-10">
           <LandingLogo onDark />
@@ -1451,9 +1487,34 @@ export default function LaunchPage() {
               <LandingLogo onDark size="sm" />
             </Link>
             <p className="mt-[12px] max-w-[260px] text-[13px] leading-6 text-[#a6a6a6]">
-              A minimalist resume studio with live themes, portable data, and simple editing.
+              A growing career platform starting with a minimalist resume studio, live themes, CSV
+              data, and instant PDF export.
             </p>
-            <p className="mt-[8px] text-[12px] font-semibold text-[#a6a6a6]">vizify.dev</p>
+            <a
+              href="https://www.producthunt.com/products/vizify-2?launch=vizify-2"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Find us on Product Hunt"
+              className="mt-[20px] inline-flex cursor-pointer items-center gap-[10px] rounded-[10px] border border-white/[0.08] bg-white/[0.06] px-[14px] py-[10px] transition-all duration-200 ease-out hover:-translate-y-[3px] hover:border-[#da552f] hover:bg-white/[0.08] hover:shadow-[0_6px_20px_-4px_rgba(218,85,47,0.35)]"
+            >
+              <span className="flex size-[30px] shrink-0 items-center justify-center rounded-full bg-[#da552f] text-[14px] font-bold text-white">
+                P
+              </span>
+              <span className="flex flex-col leading-none">
+                <span className="text-[9px] font-semibold uppercase tracking-[0.1em] text-[#a6a6a6]">
+                  Find us on
+                </span>
+                <span className="mt-[3px] text-[13px] font-bold text-white">Product Hunt</span>
+              </span>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 10 10"
+                className="ml-[6px] size-[11px] shrink-0 text-[#da552f]"
+                fill="currentColor"
+              >
+                <polygon points="5,1 9.5,9 0.5,9" />
+              </svg>
+            </a>
           </div>
           {[
             ["Workspace", ["Resume Builder", "Design & Themes"]],
