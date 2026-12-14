@@ -91,13 +91,19 @@ describe("Design Studio", () => {
     });
   });
 
-  it("allows replacing custom CSS by selecting a theme", () => {
+  it("clears advanced custom CSS when replacing it with a built-in theme", () => {
     const onThemeChange = vi.fn();
+    const onStyleChange = vi.fn();
+    const customStyle = {
+      ...DEFAULT_RESUME_STYLE,
+      typography: "custom" as const,
+      customCss: ".resume .r-body { display: none; }",
+    };
 
     render(
       <DesignStudioPanel
-        style={DEFAULT_RESUME_STYLE}
-        onStyleChange={vi.fn()}
+        style={customStyle}
+        onStyleChange={onStyleChange}
         themeId="resume-plain"
         onThemeChange={onThemeChange}
         onResetStyle={vi.fn()}
@@ -109,13 +115,14 @@ describe("Design Studio", () => {
     const themeButton = screen.getByRole("button", { name: "Select Boardroom resume theme" });
     expect(themeButton).not.toHaveAttribute("aria-disabled", "true");
     expect(themeButton).toHaveClass("cursor-pointer");
-    expect(themeButton).toHaveAttribute(
-      "title",
-      "Selecting a theme replaces the active custom stylesheet.",
-    );
+    expect(themeButton).toHaveAttribute("title", "Selecting a theme replaces the custom styles.");
 
     fireEvent.click(themeButton);
     expect(onThemeChange).toHaveBeenCalledWith("resume-boardroom");
+    expect(onStyleChange).toHaveBeenCalledWith({
+      ...customStyle,
+      customCss: "",
+    });
   });
 
   it("offers Minimal, Editorial, and Modern style presets alongside layout themes", () => {

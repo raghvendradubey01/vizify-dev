@@ -1437,9 +1437,13 @@ export default function Playground({
     userLoading,
   ]);
 
-  function chooseResumeTheme(themeId: string) {
+  function chooseResumeTheme(themeId: string, clearCustomCss = false) {
     const selected = resumeThemes.find((item) => item.id === themeId);
-    if (selected) setCss(selected.css);
+    if (!selected) return;
+    setCss(selected.css);
+    if (clearCustomCss && resumeStyle.customCss) {
+      updateResumeStyle({ ...resumeStyle, customCss: "" });
+    }
   }
 
   function chooseResumeMode(mode: ResumeEditorMode) {
@@ -2642,7 +2646,8 @@ export default function Playground({
 
                           if (!nextTheme) return;
 
-                          setCss(nextTheme.css);
+                          if (view === "resume") chooseResumeTheme(id, true);
+                          else setCss(nextTheme.css);
 
                           if (view === "resume" && nextTheme.sample && isResumeSample(csv)) {
                             setCsv(nextTheme.sample);
