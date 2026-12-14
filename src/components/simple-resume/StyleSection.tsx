@@ -5,7 +5,6 @@ import {
   RESUME_FONT_CATEGORIES,
   RESUME_TYPOGRAPHY_PRESETS,
 } from "@/lib/resume/typography";
-import { DEFAULT_RESUME_THEME_ID } from "@/lib/resume/resume";
 import { fieldClass, labelClass } from "./fieldStyles";
 
 const accentColors = [
