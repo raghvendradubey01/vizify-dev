@@ -25,7 +25,7 @@ Build your resume your way. Edit through the Guided Studio or take full control 
 
 <br />
 
-<img src="public/images/hero.gif" alt="Vizify live demo" width="840" />
+
 
 </div>
 
