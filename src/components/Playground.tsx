@@ -2770,42 +2770,50 @@ export default function Playground({
               }
             >
               {simpleResumeMode ? (
-                // Wrap the iframe in a div that occupies the scaled layout size so the
-                // scrollable container is always sized correctly — even on the first paint
-                // before ResizeObserver has fired. Using transform:scale instead of the
-                // non-standard `zoom` property avoids the reload-flash/clip bug where the
-                // browser briefly renders the iframe at full size before zoom takes effect.
-                <div
-                  className="mx-auto shrink-0 self-start"
-                  style={{
-                    width: `${simplePreviewRenderWidth * simplePreviewScale}px`,
-                    height: `${simplePreviewFrameHeight * simplePreviewScale}px`,
-                  }}
-                >
-                  <iframe
-                    ref={previewFrameRef}
-                    title="Preview"
-                    sandbox="allow-scripts"
-                    scrolling="no"
-                    srcDoc={loaded ? simplePreviewDocument : ""}
-                    onLoad={() => {
-                      previewFrameRef.current?.contentWindow?.postMessage(
-                        {
-                          type: "vizify:resume-preview",
-                          ...simplePreviewUpdate,
-                        },
-                        "*",
-                      );
-                    }}
-                    className="block origin-top-left bg-white shadow-lg"
+                // Don't mount the iframe until we have a measured viewport width.
+                // Before that measurement arrives (via ResizeObserver in useLayoutEffect),
+                // simplePreviewViewportWidth is 0 and the scale calculation is wrong —
+                // the iframe would render at full page width (794 px) inside a narrower
+                // container, causing the visible right-edge clip on every reload.
+                // A skeleton placeholder holds the space until the first measurement.
+                simplePreviewViewportWidth > 0 ? (
+                  <div
+                    className="mx-auto shrink-0 self-start"
                     style={{
-                      width: `${simplePreviewRenderWidth}px`,
-                      height: `${simplePreviewFrameHeight}px`,
-                      transform: `scale(${simplePreviewScale})`,
-                      transformOrigin: "top left",
+                      width: `${simplePreviewRenderWidth * simplePreviewScale}px`,
+                      height: `${simplePreviewFrameHeight * simplePreviewScale}px`,
                     }}
+                  >
+                    <iframe
+                      ref={previewFrameRef}
+                      title="Preview"
+                      sandbox="allow-scripts"
+                      scrolling="no"
+                      srcDoc={loaded ? simplePreviewDocument : ""}
+                      onLoad={() => {
+                        previewFrameRef.current?.contentWindow?.postMessage(
+                          {
+                            type: "vizify:resume-preview",
+                            ...simplePreviewUpdate,
+                          },
+                          "*",
+                        );
+                      }}
+                      className="block origin-top-left bg-white shadow-lg"
+                      style={{
+                        width: `${simplePreviewRenderWidth}px`,
+                        height: `${simplePreviewFrameHeight}px`,
+                        transform: `scale(${simplePreviewScale})`,
+                        transformOrigin: "top left",
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <div
+                    className="mx-auto w-full max-w-[816px] shrink-0 self-start rounded bg-white shadow-lg"
+                    style={{ aspectRatio: "1 / 1.414" }}
                   />
-                </div>
+                )
               ) : (
                 <iframe
                   ref={previewFrameRef}
