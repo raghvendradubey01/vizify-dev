@@ -21,11 +21,13 @@ Edit your data, pick a theme, export. No design tools, no code.
 
 ## What is Vizify?
 
-Vizify renders plain data as polished, exportable documents in your browser. Edit content on the left, see a live preview on the right, then export a single self-contained file.
+Vizify renders plain data as polished, exportable documents in your browser. Edit content on the left,
+see a live preview on the right, then export a single self-contained file.
 
 > Your resume is just a CSV.
 
-Inspired by [CSSV (Comma-Separated Styled Values)](https://github.com/rhpaiva/cssv): data and presentation kept in plain text, no proprietary format.
+Inspired by [CSSV (Comma-Separated Styled Values)](https://github.com/rhpaiva/cssv): data and
+presentation kept in plain text, no proprietary format.
 
 > **Status:** early development. Resume is the primary view; other views are behind feature flags.
 
@@ -111,12 +113,14 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the playground and rend
 
 ## Contributing
 
-Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Report security issues per [SECURITY.md](SECURITY.md).
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[Code of Conduct](CODE_OF_CONDUCT.md). Report security issues per [SECURITY.md](SECURITY.md).
 
 ## Acknowledgements
 
 - [CSSV](https://github.com/rhpaiva/cssv) by Rodrigo Paiva
-- [Monaco Editor](https://github.com/microsoft/monaco-editor), [Headless UI](https://headlessui.com), [Tailwind CSS](https://tailwindcss.com)
+- [Monaco Editor](https://github.com/microsoft/monaco-editor),
+  [Headless UI](https://headlessui.com), [Tailwind CSS](https://tailwindcss.com)
 
 ## License
 
