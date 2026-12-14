@@ -5,7 +5,6 @@ import {
   RESUME_FONT_CATEGORIES,
   RESUME_TYPOGRAPHY_PRESETS,
 } from "@/lib/resume/typography";
-import { DEFAULT_RESUME_THEME_ID } from "@/lib/resume/resume";
 import { fieldClass, labelClass } from "./fieldStyles";
 
 const accentColors = [
@@ -234,17 +233,14 @@ export default function StyleSection({
                     type="button"
                     title={
                       customCss
-                        ? "Custom styles are kept while this stylesheet is active."
+                        ? "Selecting a theme replaces the active custom stylesheet."
                         : item.hint
                           ? `${themeDescriptions[item.id] ?? item.name} ${item.hint}`
                           : (themeDescriptions[item.id] ?? item.name)
                     }
                     aria-pressed={themeId === item.id}
-                    aria-disabled={customCss}
-                    onClick={() => {
-                      if (!customCss) onThemeChange(item.id);
-                    }}
-                    className={`min-w-0 rounded-lg border p-2 text-left transition-colors ${
+                    onClick={() => onThemeChange(item.id)}
+                    className={`min-w-0 cursor-pointer rounded-lg border p-2 text-left transition-colors ${
                       themeId === item.id
                         ? "border-[#276ef1] bg-[#eff3fe] text-ink"
                         : "border-line bg-[#f6f6f6] text-ink hover:border-[#276ef1]"
@@ -252,19 +248,19 @@ export default function StyleSection({
                   >
                     <span
                       aria-hidden="true"
-                      className={`mx-auto flex h-[92px] w-full flex-col rounded-[5px] border border-line/80 bg-white p-[10px] shadow-sm ${
+                      className={`mx-auto flex h-[92px] w-full flex-col overflow-hidden rounded-[5px] border border-line/80 bg-white p-[10px] shadow-sm ${
                         item.id === "resume-margin" || item.id === "resume-plain"
                           ? "items-center text-center"
                           : "items-start"
                       }`}
                     >
                       <span
-                        className="max-w-full truncate text-[10px] font-semibold leading-none text-ink"
+                        className="block w-full overflow-hidden truncate text-[10px] font-semibold leading-none text-ink"
                         style={{ fontFamily: style.headingFont || "Georgia" }}
                       >
                         {previewName || "Alex Morgan"}
                       </span>
-                      <span className="mt-[3px] max-w-full truncate text-[5px] font-medium uppercase tracking-[0.08em] text-ink/55">
+                      <span className="mt-[3px] block w-full overflow-hidden truncate text-[5px] font-medium uppercase tracking-[0.08em] text-ink/55">
                         {previewTitle || "SOFTWARE ENGINEER"}
                       </span>
                       <span

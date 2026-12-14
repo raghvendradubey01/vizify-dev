@@ -28,7 +28,9 @@ describe("Simple resume style section", () => {
     }
     expect(screen.queryByRole("button", { name: /^Studio/ })).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: /^Boardroom/ }));
+    const boardroom = screen.getByRole("button", { name: /^Boardroom/ });
+    expect(boardroom).toHaveClass("cursor-pointer");
+    await userEvent.click(boardroom);
     expect(onThemeChange).toHaveBeenCalledWith("resume-boardroom");
   });
 

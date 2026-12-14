@@ -443,6 +443,33 @@ Contact,,,,https://www.linkedin.com/in/jordan`);
     expect(modernCss).toContain("border-bottom: 1px solid #dbe3eb");
   });
 
+  it("applies the selected font weight after Minimal, Editorial, and Modern preset rules", () => {
+    const typographyPresets = ["minimal", "editorial-pair", "modern-sans"] as const;
+    const fontWeights = [
+      { fontWeight: "regular", value: 400 },
+      { fontWeight: "medium", value: 500 },
+      { fontWeight: "bold", value: 700 },
+    ] as const;
+    const headingWeightRule =
+      "html body .resume:not(.resume--graphic):not(.resume--uiux) .r-head h1,\n" +
+      "html body .resume:not(.resume--graphic):not(.resume--uiux) .r-sec h2";
+
+    for (const typography of typographyPresets) {
+      for (const { fontWeight, value } of fontWeights) {
+        const css = applyResumeStyle(".resume {}", {
+          ...DEFAULT_RESUME_STYLE,
+          typography,
+          fontWeight,
+        });
+        const overrideIndex = css.lastIndexOf(
+          `${headingWeightRule} {\n  font-weight: ${value} !important;\n}`,
+        );
+
+        expect(overrideIndex).toBeGreaterThan(css.indexOf("font-weight: 700 !important;"));
+      }
+    }
+  });
+
   it("uses the Draft Vellum swatch color and graph-paper texture in the resume preview", () => {
     const css = applyResumeStyle(".resume {}", {
       ...DEFAULT_RESUME_STYLE,

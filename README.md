@@ -25,8 +25,6 @@ Build your resume your way. Edit through the Guided Studio or take full control 
 
 <br />
 
-
-
 </div>
 
 ---
@@ -101,12 +99,12 @@ For users who want complete control.
 
 Choose from professionally designed themes and customize them to match your preferences.
 
-| Theme | Description |
-| --- | --- |
-| Plain | Minimal, clean and ATS-friendly |
-| Ledger | Structured and professional |
-| Margin | Modern editorial layout |
-| Boardroom | Refined professional design |
+| Theme     | Description                     |
+| --------- | ------------------------------- |
+| Plain     | Minimal, clean and ATS-friendly |
+| Ledger    | Structured and professional     |
+| Margin    | Modern editorial layout         |
+| Boardroom | Refined professional design     |
 
 ### 4. AI-Powered Resume Tools
 
@@ -140,14 +138,14 @@ Export your work in convenient formats:
 
 Vizify is built around a broader idea: one data-driven playground for creating different kinds of structured documents and visual layouts.
 
-| View | Capabilities |
-| --- | --- |
-| Resume | Professional resumes with customizable themes |
-| Table | Sortable and filterable data tables |
-| Jira Board | Kanban-style boards generated from CSV |
-| Cards | Responsive card layouts |
-| ID Cards | Printable identification cards |
-| Certificates | Customizable printable certificates |
+| View         | Capabilities                                  |
+| ------------ | --------------------------------------------- |
+| Resume       | Professional resumes with customizable themes |
+| Table        | Sortable and filterable data tables           |
+| Jira Board   | Kanban-style boards generated from CSV        |
+| Cards        | Responsive card layouts                       |
+| ID Cards     | Printable identification cards                |
+| Certificates | Customizable printable certificates           |
 
 Additional views are controlled through feature flags and may not be enabled in every deployment.
 
@@ -249,34 +247,34 @@ Only enable feature flags for functionality available in your deployment. Supaba
 
 ## Available Scripts
 
-| Command | Description |
-| --- | --- |
-| `pnpm dev` | Start the development server |
-| `pnpm build` | Build the production application |
-| `pnpm start` | Serve the production build |
-| `pnpm lint` | Run ESLint |
-| `pnpm typecheck` | Run TypeScript checks |
-| `pnpm test` | Run tests using Vitest |
-| `pnpm test:coverage` | Generate test coverage |
-| `pnpm format` | Format files using Prettier |
-| `pnpm format:check` | Check formatting |
+| Command              | Description                      |
+| -------------------- | -------------------------------- |
+| `pnpm dev`           | Start the development server     |
+| `pnpm build`         | Build the production application |
+| `pnpm start`         | Serve the production build       |
+| `pnpm lint`          | Run ESLint                       |
+| `pnpm typecheck`     | Run TypeScript checks            |
+| `pnpm test`          | Run tests using Vitest           |
+| `pnpm test:coverage` | Generate test coverage           |
+| `pnpm format`        | Format files using Prettier      |
+| `pnpm format:check`  | Check formatting                 |
 
 ---
 
 ## Tech Stack
 
-| Category | Technologies |
-| --- | --- |
-| Framework | Next.js 16, React 19 |
-| Language | TypeScript 5 |
-| Styling | Tailwind CSS 4, Sass |
-| Code Editors | Monaco Editor |
-| UI Components | Headless UI |
-| Validation | Zod |
-| Data Processing | Custom CSV parser |
-| Authentication | Supabase |
-| Testing | Vitest, Testing Library |
-| Code Quality | ESLint, Prettier, Husky |
+| Category        | Technologies            |
+| --------------- | ----------------------- |
+| Framework       | Next.js 16, React 19    |
+| Language        | TypeScript 5            |
+| Styling         | Tailwind CSS 4, Sass    |
+| Code Editors    | Monaco Editor           |
+| UI Components   | Headless UI             |
+| Validation      | Zod                     |
+| Data Processing | Custom CSV parser       |
+| Authentication  | Supabase                |
+| Testing         | Vitest, Testing Library |
+| Code Quality    | ESLint, Prettier, Husky |
 
 ---
 

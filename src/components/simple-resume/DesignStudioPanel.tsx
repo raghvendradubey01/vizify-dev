@@ -50,14 +50,6 @@ const fontFamilies = [
   "IBM Plex Mono",
 ] as const;
 
-const fontDescriptions: Record<(typeof fontFamilies)[number], string> = {
-  "Plus Jakarta Sans": "geometric sans",
-  "DM Sans": "modern sans",
-  Fraunces: "expressive serif",
-  "Source Serif 4": "editorial serif",
-  "IBM Plex Mono": "technical monospace",
-};
-
 const bodySizes = [
   { size: 10, label: "Compact" },
   { size: 11, label: "Balanced" },
@@ -138,19 +130,16 @@ export default function DesignStudioPanel({
               type="button"
               aria-label={`Select ${theme.name} resume theme`}
               aria-pressed={!selectedQuickStyle && themeId === theme.id}
-              aria-disabled={customCss}
               title={
                 customCss
-                  ? "Custom styles are kept while this stylesheet is active."
+                  ? "Selecting a theme replaces the active custom stylesheet."
                   : (themeDescriptions[theme.id] ?? theme.hint ?? theme.name)
               }
               onClick={() => {
-                if (!customCss) {
-                  if (selectedQuickStyle) onStyleChange({ ...style, typography: "custom" });
-                  onThemeChange(theme.id);
-                }
+                if (selectedQuickStyle) onStyleChange({ ...style, typography: "custom" });
+                onThemeChange(theme.id);
               }}
-              className={`min-w-0 rounded-lg border p-2 text-left transition-colors ${
+              className={`min-w-0 cursor-pointer rounded-lg border p-2 text-left transition-colors ${
                 !selectedQuickStyle && themeId === theme.id
                   ? "border-[#276ef1] bg-[#eff3fe]"
                   : "border-line bg-[#f6f6f6] hover:border-[#276ef1]"
@@ -158,19 +147,19 @@ export default function DesignStudioPanel({
             >
               <span
                 aria-hidden="true"
-                className={`flex h-[92px] flex-col rounded-[5px] border border-line/80 bg-white p-[10px] ${
+                className={`flex h-[92px] flex-col overflow-hidden rounded-[5px] border border-line/80 bg-white p-[10px] ${
                   theme.id === "resume-margin" || theme.id === "resume-plain"
                     ? "items-center text-center"
                     : "items-start"
                 }`}
               >
                 <span
-                  className="max-w-full truncate text-[10px] font-semibold leading-none text-ink"
+                  className="block w-full overflow-hidden truncate text-[10px] font-semibold leading-none text-ink"
                   style={{ fontFamily: style.headingFont || "Georgia" }}
                 >
                   {previewName || "Alex Morgan"}
                 </span>
-                <span className="mt-[3px] max-w-full truncate text-[5px] font-medium uppercase tracking-[0.08em] text-ink/55">
+                <span className="mt-[3px] block w-full overflow-hidden truncate text-[5px] font-medium uppercase tracking-[0.08em] text-ink/55">
                   {previewTitle || "SOFTWARE ENGINEER"}
                 </span>
                 <span
@@ -189,6 +178,11 @@ export default function DesignStudioPanel({
                   </span>
                 )}
               </span>
+              {(themeDescriptions[theme.id] ?? theme.hint) && (
+                <span className="mt-1 block min-h-8 text-[10px] leading-4 text-ink3">
+                  {themeDescriptions[theme.id] ?? theme.hint}
+                </span>
+              )}
             </button>
           ))}
           {quickStylePresets.map((preset) => {
@@ -211,7 +205,7 @@ export default function DesignStudioPanel({
                     bodyFont: preset.bodyFont,
                   });
                 }}
-                className={`min-w-0 rounded-lg border p-2 text-left transition-colors ${
+                className={`min-w-0 cursor-pointer rounded-lg border p-2 text-left transition-colors ${
                   selected
                     ? "border-[#276ef1] bg-[#eff3fe]"
                     : "border-line bg-[#f6f6f6] hover:border-[#276ef1]"
@@ -219,17 +213,17 @@ export default function DesignStudioPanel({
               >
                 <span
                   aria-hidden="true"
-                  className={`flex h-[92px] flex-col rounded-[5px] border border-line/80 bg-white p-[10px] ${
+                  className={`flex h-[92px] flex-col overflow-hidden rounded-[5px] border border-line/80 bg-white p-[10px] ${
                     preset.id === "editorial-pair" ? "items-center" : "items-start"
                   }`}
                 >
                   <span
-                    className="max-w-full truncate text-[10px] font-semibold leading-none text-ink"
+                    className="block w-full overflow-hidden truncate text-[10px] font-semibold leading-none text-ink"
                     style={{ fontFamily: preset.headingFont }}
                   >
                     {previewName || "Alex Morgan"}
                   </span>
-                  <span className="mt-[3px] max-w-full truncate text-[5px] font-medium uppercase tracking-[0.08em] text-ink/55">
+                  <span className="mt-[3px] block w-full overflow-hidden truncate text-[5px] font-medium uppercase tracking-[0.08em] text-ink/55">
                     {previewTitle || "SOFTWARE ENGINEER"}
                   </span>
                   <span
@@ -264,8 +258,7 @@ export default function DesignStudioPanel({
         </p>
         {customCss && (
           <p className="mt-2 text-xs text-ink3">
-            Custom styles are active. Theme changes are unavailable until the theme stylesheet is
-            restored.
+            Custom styles are active. Selecting a built-in theme replaces the custom stylesheet.
           </p>
         )}
       </div>
@@ -320,16 +313,6 @@ export default function DesignStudioPanel({
               )}
             </select>
           </label>
-        </div>
-        <div className="mt-4 rounded-2xl border border-[#e2e2e2] bg-[#f6f6f6] p-5">
-          <p className="text-lg font-semibold leading-7 text-ink">
-            Good design gets out of the way.
-          </p>
-          <p className="mt-1 text-sm leading-6 text-ink3">
-            Crisp, balanced{" "}
-            {selectedFont === "Inter" ? "clean sans" : fontDescriptions[selectedFont]} ·{" "}
-            {style.textSize} pt body scale.
-          </p>
         </div>
         <div className="mt-4 flex gap-3" role="group" aria-label="Font weight">
           {(["regular", "medium", "bold"] as const).map((weight) => (
