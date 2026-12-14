@@ -2770,18 +2770,16 @@ export default function Playground({
               }
             >
               {simpleResumeMode ? (
-                // Always mount the iframe so previewFrameRef stays live for postMessage.
-                // The wrapper is sized to the post-scale dimensions and clips its overflow
-                // so the full-size iframe (which transform:scale doesn't shrink in layout)
-                // never bleeds outside the container — this is what caused the reload clip.
-                // visibility:hidden until the viewport is measured prevents a flash of the
-                // unscaled iframe on the very first paint before the ResizeObserver fires.
+                // The wrapper clips overflow so the full-size iframe (transform:scale
+                // doesn't shrink layout box) never bleeds outside the container.
+                // No visibility guard — that caused the blank preview on reload because
+                // resumeMode is restored asynchronously, so simplePreviewViewportWidth
+                // could stay 0 and hide the iframe indefinitely.
                 <div
                   className="mx-auto shrink-0 self-start overflow-hidden"
                   style={{
                     width: `${simplePreviewRenderWidth * simplePreviewScale}px`,
                     height: `${simplePreviewFrameHeight * simplePreviewScale}px`,
-                    visibility: simplePreviewViewportWidth > 0 ? "visible" : "hidden",
                   }}
                 >
                   <iframe
