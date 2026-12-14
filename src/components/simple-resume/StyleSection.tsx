@@ -258,12 +258,12 @@ export default function StyleSection({
                       }`}
                     >
                       <span
-                        className="max-w-full truncate text-[10px] font-semibold leading-none text-ink"
+                        className="block w-full overflow-hidden truncate text-[10px] font-semibold leading-none text-ink"
                         style={{ fontFamily: style.headingFont || "Georgia" }}
                       >
                         {previewName || "Alex Morgan"}
                       </span>
-                      <span className="mt-[3px] max-w-full truncate text-[5px] font-medium uppercase tracking-[0.08em] text-ink/55">
+                      <span className="mt-[3px] block w-full overflow-hidden truncate text-[5px] font-medium uppercase tracking-[0.08em] text-ink/55">
                         {previewTitle || "SOFTWARE ENGINEER"}
                       </span>
                       <span
