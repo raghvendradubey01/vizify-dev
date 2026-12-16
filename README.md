@@ -77,7 +77,9 @@ Inspired by [CSSV (Comma-Separated Styled Values)](https://github.com/rhpaiva/cs
 
 ### 1. Guided Resume Studio
 
-Create and manage your resume through a structured editing experience.
+Edit directly on the live resume sheet by clicking its text. Import text-based PDFs into editable
+resume data, or use the optional Quick Form to make structured updates. When AI Tailor is enabled,
+the bottom helper can suggest edits for review before applying them.
 
 - Edit personal information and professional summaries.
 - Manage work experience and education.

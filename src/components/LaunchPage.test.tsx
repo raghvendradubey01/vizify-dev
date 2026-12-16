@@ -2,7 +2,14 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { getBlueprintThemeId, SHORTLISTED_BLUEPRINTS } from "@/lib/resume/blueprints";
 import LaunchPage from "./LaunchPage";
+
+const themes = Array.from(new Set(SHORTLISTED_BLUEPRINTS.map(getBlueprintThemeId))).map((id) => ({
+  id,
+  css: ".resume { color: #111; }",
+  ats: true,
+}));
 
 const mocks = vi.hoisted(() => ({
   user: null as { id: string; email: string; user_metadata: Record<string, string> } | null,
@@ -15,6 +22,11 @@ vi.mock("@/app/hooks/useUser", () => ({
 
 vi.mock("@/lib/cloud", () => ({
   listProjects: mocks.listProjects,
+}));
+
+vi.mock("@/lib/resume", () => ({
+  buildResumeThumbnailDocument: (csv: string, css: string, layout?: string) =>
+    `<html><head><style>${css}</style></head><body data-layout="${layout ?? ""}">${csv}<script>vizify:resume-thumbnail-height</script></body></html>`,
 }));
 
 beforeEach(() => {
@@ -30,7 +42,7 @@ describe("Launch page interactions", () => {
       user_metadata: { full_name: "Alex Morgan" },
     };
     mocks.listProjects.mockResolvedValue([{ id: "one" }, { id: "two" }, { id: "three" }]);
-    render(<LaunchPage />);
+    render(<LaunchPage themes={themes} />);
 
     expect(await screen.findByRole("link", { name: /Workspace \(3\)/ })).toBeVisible();
     expect(screen.getByText("AM")).toBeInTheDocument();
@@ -40,14 +52,18 @@ describe("Launch page interactions", () => {
   });
 
   it("keeps the desktop and mobile navigation focused on the main sections", async () => {
-    render(<LaunchPage />);
+    render(<LaunchPage themes={themes} />);
     const user = userEvent.setup();
     const header = screen.getByRole("banner");
     const primaryNav = within(screen.getByRole("navigation", { name: "Primary" }));
 
     expect(header).toHaveClass("bg-black", "text-white");
     expect(screen.getByRole("link", { name: "Start Building Free" })).toHaveClass("bg-uber-black");
-    expect(primaryNav.getByRole("link", { name: "Product" })).toHaveAttribute(
+    expect(primaryNav.getByRole("link", { name: "Templates" })).toHaveAttribute(
+      "href",
+      "#templates",
+    );
+    expect(primaryNav.getByRole("link", { name: "Features" })).toHaveAttribute(
       "href",
       "#experience",
     );
@@ -60,11 +76,16 @@ describe("Launch page interactions", () => {
       "href",
       "/sign-in?next=%2Fdashboard",
     );
-    expect(primaryNav.queryByRole("link", { name: "Features" })).not.toBeInTheDocument();
-
     await user.click(screen.getByRole("button", { name: "Open navigation menu" }));
     const mobileNav = within(screen.getByRole("navigation", { name: "Mobile navigation" }));
-    expect(mobileNav.getByRole("link", { name: "Product" })).toHaveAttribute("href", "#experience");
+    expect(mobileNav.getByRole("link", { name: "Templates" })).toHaveAttribute(
+      "href",
+      "#templates",
+    );
+    expect(mobileNav.getByRole("link", { name: "Features" })).toHaveAttribute(
+      "href",
+      "#experience",
+    );
     expect(mobileNav.getByRole("link", { name: "How It Works" })).toHaveAttribute(
       "href",
       "#data-control",
@@ -77,8 +98,9 @@ describe("Launch page interactions", () => {
   });
 
   it("keeps the landing page focused on the reference sections", () => {
-    render(<LaunchPage />);
+    render(<LaunchPage themes={themes} />);
     expect(document.querySelector("#experience")).toBeInTheDocument();
+    expect(document.querySelector("#templates")).toBeInTheDocument();
     expect(document.querySelector("#data-control")).toBeInTheDocument();
     expect(document.querySelector("#faq")).toBeInTheDocument();
     expect(document.querySelector("#create")).not.toBeInTheDocument();
@@ -90,7 +112,7 @@ describe("Launch page interactions", () => {
   });
 
   it("matches the dark footer navigation without unavailable AI or ATS links", () => {
-    render(<LaunchPage />);
+    render(<LaunchPage themes={themes} />);
     const footerElement = screen.getByRole("contentinfo");
     const footer = within(footerElement);
     const workspaceHeading = footer.getByRole("heading", { name: "Workspace" });
@@ -105,7 +127,7 @@ describe("Launch page interactions", () => {
     );
     expect(workspace.getByRole("link", { name: "Design & Themes" })).toHaveAttribute(
       "href",
-      "#experience",
+      "/templates",
     );
     expect(workspace.queryByRole("link", { name: "CSV Mode" })).not.toBeInTheDocument();
     expect(
@@ -114,7 +136,7 @@ describe("Launch page interactions", () => {
   });
 
   it("shows the dark CTA card without an ATS Observer action", () => {
-    render(<LaunchPage />);
+    render(<LaunchPage themes={themes} />);
     const heading = screen.getByRole("heading", { name: "Build a cleaner resume in minutes." });
     const cta = heading.closest("section") as HTMLElement;
 
@@ -128,7 +150,7 @@ describe("Launch page interactions", () => {
   });
 
   it("lights up the hero grid around the pointer and clears it on leave", () => {
-    render(<LaunchPage />);
+    render(<LaunchPage themes={themes} />);
     const hero = document.querySelector(".vizify-hero-grid") as HTMLElement;
 
     fireEvent.pointerMove(hero, { clientX: 120, clientY: 80 });
@@ -141,19 +163,19 @@ describe("Launch page interactions", () => {
   });
 
   it("hides AI features from the launch page while keeping available tools visible", () => {
-    render(<LaunchPage />);
+    render(<LaunchPage themes={themes} />);
     expect(
       screen.queryByRole("tablist", { name: "Vizify workspace tools" }),
     ).not.toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "Clean structure that never breaks." }),
     ).toBeVisible();
-    expect(document.body).not.toHaveTextContent(/\bAI\b/i);
+    expect(document.body).not.toHaveTextContent(/AI Tailor|AI Resume Chat|ATS Observer/i);
     expect(screen.queryByRole("button", { name: /AI bullet rewrite/i })).not.toBeInTheDocument();
   });
 
   it("keeps the data-flow view and its active CSV rows in sync with the selected version", async () => {
-    render(<LaunchPage />);
+    render(<LaunchPage themes={themes} />);
     const user = userEvent.setup();
     const dataControl = within(document.querySelector("#data-control") as HTMLElement);
     const csvCard = dataControl.getByRole("article", { name: "Select Highlights" });
@@ -201,7 +223,7 @@ describe("Launch page interactions", () => {
   });
 
   it("keeps the workspace form and tailored versions available without CSV, score, or prompt UI", async () => {
-    render(<LaunchPage />);
+    render(<LaunchPage themes={themes} />);
 
     expect(screen.getByRole("tab", { name: "Master Resume" })).toHaveAttribute(
       "aria-selected",
@@ -231,7 +253,7 @@ describe("Launch page interactions", () => {
   });
 
   it("keeps the original resume bullet and selects theme suggestions", async () => {
-    render(<LaunchPage />);
+    render(<LaunchPage themes={themes} />);
     const user = userEvent.setup();
     const preview = within(document.querySelector(".vizify-preview-column") as HTMLElement);
 
@@ -247,7 +269,7 @@ describe("Launch page interactions", () => {
   });
 
   it("supports the editable resume bullet and role workspace shortcut", async () => {
-    render(<LaunchPage />);
+    render(<LaunchPage themes={themes} />);
     const user = userEvent.setup();
     const shortcuts = within(screen.getByLabelText("Career workspace shortcuts"));
     expect(screen.getByLabelText("Career workspace shortcuts")).toHaveClass("min-[890px]:block");
@@ -278,7 +300,7 @@ describe("Launch page interactions", () => {
   });
 
   it("hides CSV and ATS controls from the hero workspace", () => {
-    render(<LaunchPage />);
+    render(<LaunchPage themes={themes} />);
     const hero = document.querySelector(".vizify-hero-stage") as HTMLElement;
     expect(within(hero).queryByRole("tab", { name: "CSV Source" })).not.toBeInTheDocument();
     expect(within(hero).queryByRole("tab", { name: "ATS Match" })).not.toBeInTheDocument();
@@ -292,7 +314,7 @@ describe("Launch page interactions", () => {
   });
 
   it("shows the workspace demo and its interactive preview controls", async () => {
-    render(<LaunchPage />);
+    render(<LaunchPage themes={themes} />);
     const user = userEvent.setup();
 
     const panel = document.querySelector("#experience") as HTMLElement;
@@ -338,7 +360,7 @@ describe("Launch page interactions", () => {
   });
 
   it("opens one FAQ answer at a time", async () => {
-    render(<LaunchPage />);
+    render(<LaunchPage themes={themes} />);
     const user = userEvent.setup();
     const tailoredResumesQuestion = screen.getByRole("button", {
       name: "Can I create multiple tailored resumes from one profile?",

@@ -5,8 +5,8 @@ import { safePhotoSrc } from "./photo";
 import { withResumeHeader } from "./normalize";
 const COLS = ["section", "title", "subtitle", "date", "details"] as const;
 type Col = (typeof COLS)[number];
-type Row = ResumeRow;
-type ResumeLayout = "graphic" | "sidebar" | "executive" | "uiux";
+type Row = ResumeRow & { sourceIndex?: number };
+type ResumeLayout = "graphic" | "sidebar" | "executive" | "uiux" | "ats";
 
 const RESUME_FONTS_URL =
   "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700&family=Fraunces:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;700&family=IBM+Plex+Sans:wght@400;700&family=Inter:wght@400;700&family=Lato:wght@400;700&family=Libre+Baskerville:wght@400;700&family=Lora:wght@400;700&family=Manrope:wght@400;700&family=Merriweather:wght@400;700&family=Montserrat:wght@400;500;600;700;800&family=Nunito+Sans:wght@400;700&family=Open+Sans:wght@400;600;700&family=Outfit:wght@400;700&family=Playfair+Display:wght@400;700&family=Plus+Jakarta+Sans:wght@400;700&family=Poppins:wght@400;700&family=Raleway:wght@400;500;600;700;800&family=Roboto:wght@400;700&family=Roboto+Slab:wght@600;700;800&family=Source+Sans+3:wght@400;700&family=Source+Serif+4:wght@400;700&family=Space+Grotesk:wght@400;700&display=swap";
@@ -19,11 +19,23 @@ const ESC: Record<string, string> = {
   "'": "&#39;",
 };
 const esc = (value: string) => value.replace(/[&<>"']/g, (character) => ESC[character]);
-const split = (value: string) =>
+const splitWithIndices = (value: string) =>
   value
     .split("|")
-    .map((item) => item.trim())
-    .filter(Boolean);
+    .map((item, index) => ({ value: item.trim(), index }))
+    .filter(({ value }) => Boolean(value));
+
+function editableValue(
+  row: Row | undefined,
+  field: Col,
+  content: string,
+  editable: boolean,
+  itemIndex?: number,
+): string {
+  if (!editable || row?.sourceIndex === undefined) return content;
+  const itemAttribute = itemIndex === undefined ? "" : ` data-vizify-item="${itemIndex}"`;
+  return `<span class="vizify-editable" data-vizify-edit="${field}" data-vizify-row="${row.sourceIndex}"${itemAttribute}>${content}</span>`;
+}
 const KINDS: [string, RegExp][] = [
   ["about", /about|summary|profile|objective/],
   ["experience", /experience|employment|work/],
@@ -44,6 +56,10 @@ const TEMPLATES = new Map(
 const RESUME_PREVIEW_SCRIPT = `<script>
 var content = document.getElementById("resume-content");
 var pageFit = null;
+var pendingEdit = null;
+var editStyle = document.createElement("style");
+editStyle.textContent = ".vizify-editable{cursor:text;border-radius:4px;transition:background-color 120ms ease,outline-color 120ms ease}.vizify-editable:hover{background:#eff3fe;outline:1px solid rgba(39,111,241,.35)}.vizify-editing{display:block!important;background:#fff;outline:1px solid #276ef1;padding:2px 4px}.vizify-inline-editor textarea,.vizify-inline-editor input{display:block;box-sizing:border-box;width:100%;padding:8px 10px;border:1px solid #276ef1;border-radius:6px;background:#fff;color:#111;font:inherit;line-height:1.45;resize:vertical;outline:none}.vizify-inline-editor textarea{min-height:84px}.vizify-inline-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}.vizify-inline-actions button{border:0;border-radius:5px;padding:6px 12px;font:600 12px Arial,sans-serif;cursor:pointer}.vizify-inline-cancel{background:transparent;color:#555}.vizify-inline-save{background:#111;color:#fff}";
+document.head.appendChild(editStyle);
 function fitResumeToWidth(settings) {
   if (!content || !settings || !Number.isFinite(settings.pageWidth) || !Number.isFinite(settings.pageHeight)) return;
   var resume = content.querySelector(".resume");
@@ -83,7 +99,27 @@ function reportHeight() {
       documentOverflow - paddingTop - paddingBottom,
       bodyOverflow - paddingTop - paddingBottom
     ));
-    window.parent.postMessage({ type: "vizify:resume-preview-height", height: height }, "*");
+    var atsResume = content ? content.querySelector(".resume--ats") : null;
+    var pageCount = 1;
+    var longBulletCount = 0;
+    if (atsResume) {
+      var printableHeight = ((297 - 24) * 96) / 25.4;
+      var atsMain = atsResume.querySelector("main");
+      var resumeContentHeight = atsMain ? atsMain.offsetTop + atsMain.scrollHeight : 0;
+      pageCount = Math.max(1, Math.ceil(resumeContentHeight / printableHeight));
+      Array.from(atsResume.querySelectorAll(
+        'section[data-ats-section="Experience"] .ats-entry li, section[data-ats-section="Projects"] .ats-entry li'
+      )).forEach(function(item) {
+        var lineHeight = parseFloat(window.getComputedStyle(item).lineHeight) || 14;
+        if (item.getBoundingClientRect().height > lineHeight * 2.1) longBulletCount += 1;
+      });
+    }
+    window.parent.postMessage({
+      type: "vizify:resume-preview-height",
+      height: height,
+      pageCount: pageCount,
+      longBulletCount: longBulletCount
+    }, "*");
   });
 }
 if (content && window.ResizeObserver) {
@@ -101,7 +137,7 @@ if (document.fonts && document.fonts.ready) {
 window.addEventListener("message", function(event) {
   if (event.source !== window.parent || !event.data || event.data.type !== "vizify:resume-preview" || typeof event.data.html !== "string") return;
   if (!content) return;
-  if (!document.getElementById("resume-fonts")) {
+  if (event.data.layout !== "ats" && !document.getElementById("resume-fonts")) {
     var fontLink = document.createElement("link");
     fontLink.id = "resume-fonts";
     fontLink.rel = "stylesheet";
@@ -169,6 +205,105 @@ window.addEventListener("message", function(event) {
   }
   reportHeight();
 });
+if (content) {
+  content.addEventListener("click", function(event) {
+    if (pendingEdit || !(event.target instanceof Element)) return;
+    var target = event.target.closest("[data-vizify-edit]");
+    if (!target || !content.contains(target) || target.hasAttribute("data-vizify-pending")) return;
+    var field = target.getAttribute("data-vizify-edit");
+    var rowIndex = Number(target.getAttribute("data-vizify-row"));
+    var itemValue = target.getAttribute("data-vizify-item");
+    if (!Number.isInteger(rowIndex) || !field) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    var originalHtml = target.innerHTML;
+    var input = document.createElement(field === "details" ? "textarea" : "input");
+    input.value = target.textContent || "";
+    var editor = document.createElement("div");
+    editor.className = "vizify-inline-editor";
+    editor.appendChild(input);
+
+    var actions = document.createElement("div");
+    actions.className = "vizify-inline-actions";
+    var cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "vizify-inline-cancel";
+    cancel.textContent = "Cancel";
+    var save = document.createElement("button");
+    save.type = "button";
+    save.className = "vizify-inline-save";
+    save.textContent = "✓ Save";
+    actions.appendChild(cancel);
+    actions.appendChild(save);
+    editor.appendChild(actions);
+
+    target.classList.add("vizify-editing");
+    target.innerHTML = "";
+    target.appendChild(editor);
+
+    function cancelEdit() {
+      target.classList.remove("vizify-editing");
+      target.innerHTML = originalHtml;
+      pendingEdit = null;
+    }
+
+    function saveEdit() {
+      var requestId = String(Date.now()) + "-" + String(Math.random());
+      pendingEdit = {
+        target: target,
+        originalHtml: originalHtml,
+        requestId: requestId,
+        value: input.value,
+      };
+      target.setAttribute("data-vizify-pending", "true");
+      var message = {
+        type: "vizify:resume-inline-edit",
+        requestId: requestId,
+        rowIndex: rowIndex,
+        field: field,
+        value: input.value,
+      };
+      if (itemValue !== null) message.itemIndex = Number(itemValue);
+      window.parent.postMessage(message, "*");
+    }
+
+    cancel.addEventListener("click", cancelEdit);
+    save.addEventListener("click", saveEdit);
+    input.addEventListener("keydown", function(keyEvent) {
+      if (keyEvent.key === "Escape") {
+        keyEvent.preventDefault();
+        cancelEdit();
+      } else if (keyEvent.key === "Enter" && (keyEvent.ctrlKey || keyEvent.metaKey)) {
+        keyEvent.preventDefault();
+        saveEdit();
+      }
+    });
+    input.focus();
+    if (field === "details" && input.setSelectionRange) {
+      input.setSelectionRange(input.value.length, input.value.length);
+    }
+  });
+}
+window.addEventListener("message", function(event) {
+  if (
+    event.source !== window.parent ||
+    !event.data ||
+    event.data.type !== "vizify:resume-inline-edit-result" ||
+    !pendingEdit ||
+    event.data.requestId !== pendingEdit.requestId
+  ) return;
+  var edit = pendingEdit;
+  pendingEdit = null;
+  edit.target.classList.remove("vizify-editing");
+  edit.target.removeAttribute("data-vizify-pending");
+  if (event.data.ok === true) {
+    edit.target.textContent = edit.value;
+    return;
+  }
+  edit.target.innerHTML = edit.originalHtml;
+  edit.target.setAttribute("aria-label", typeof event.data.error === "string" ? event.data.error : "Could not save this edit.");
+});
 window.parent.postMessage({ type: "vizify:resume-preview-ready" }, "*");
 </script>`;
 
@@ -234,79 +369,212 @@ function readRows(csv: string): { rows: Row[]; missing: string[] } {
     return rows ? { rows, missing: [] } : { rows: [], missing: ["section"] };
   }
 
-  const rows = table
-    .slice(1)
-    .map(
-      (row) =>
-        Object.fromEntries(
-          COLS.map((column) => [
-            column,
-            columnIndex(column) < 0 ? "" : (row[columnIndex(column)] ?? "").trim(),
-          ]),
-        ) as Row,
-    );
+  const rows = table.slice(1).map((row, index) => {
+    const values = Object.fromEntries(
+      COLS.map((column) => [
+        column,
+        columnIndex(column) < 0 ? "" : (row[columnIndex(column)] ?? "").trim(),
+      ]),
+    ) as ResumeRow;
+    return { ...values, sourceIndex: index + 1 };
+  });
   return { rows, missing: [] };
 }
 
-function entry(row: Row, format: (value: string) => string): string {
-  const items = split(row.details);
+function entry(row: Row, format: (value: string) => string, editable: boolean): string {
+  const items = splitWithIndices(row.details);
   return render("entry", {
-    TITLE: row.title ? render("title", { VALUE: esc(row.title) }) : "",
-    DATE: row.date ? render("date", { VALUE: esc(row.date) }) : "",
-    SUBTITLE: row.subtitle ? render("subtitle", { VALUE: esc(row.subtitle) }) : "",
+    TITLE: row.title
+      ? render("title", { VALUE: editableValue(row, "title", esc(row.title), editable) })
+      : "",
+    DATE: row.date
+      ? render("date", { VALUE: editableValue(row, "date", esc(row.date), editable) })
+      : "",
+    SUBTITLE: row.subtitle
+      ? render("subtitle", { VALUE: editableValue(row, "subtitle", esc(row.subtitle), editable) })
+      : "",
     BULLETS: items.length
       ? render("bullets", {
-          ITEMS: items.map((item) => render("bullet", { VALUE: format(item) })).join(""),
+          ITEMS: items
+            .map(({ value, index }) =>
+              render("bullet", {
+                VALUE: editableValue(row, "details", format(value), editable, index),
+              }),
+            )
+            .join(""),
         })
       : "",
   });
 }
 
-function renderSection(name: string, rows: Row[], layout?: ResumeLayout): string {
+function renderSection(name: string, rows: Row[], layout?: ResumeLayout, editable = false): string {
   const kind = kindOf(name);
-  const items = rows.flatMap((row) => split(row.details));
+  const items = rows.flatMap((row) =>
+    splitWithIndices(row.details).map((item) => ({ ...item, row })),
+  );
   let body: string;
 
   if (rows.some((row) => row.title)) {
-    body = rows.map((row) => entry(row, kind === "references" ? rich : esc)).join("");
+    body = rows.map((row) => entry(row, kind === "references" ? rich : esc, editable)).join("");
   } else if (kind === "about") {
-    body = rows.map((row) => render("paragraph", { VALUE: esc(row.details) })).join("");
+    body = rows
+      .map((row) =>
+        render("paragraph", {
+          VALUE: editableValue(row, "details", esc(row.details), editable),
+        }),
+      )
+      .join("");
   } else if (kind === "skills") {
     body = render("skills", {
       ITEMS: items
-        .map((item) => {
-          const match = /^(.*?)\s+(\d{1,3})%$/.exec(item);
-          return layout === "graphic" && match
-            ? render("graphic-skill", { NAME: esc(match[1]), SCORE: match[2] })
-            : render("skill", { VALUE: esc(item) });
+        .map(({ value, row, index }) => {
+          const match = /^(.*?)\s+(\d{1,3})%$/.exec(value);
+          const content =
+            layout === "graphic" && match
+              ? render("graphic-skill", { NAME: esc(match[1]), SCORE: match[2] })
+              : render("skill", { VALUE: esc(value) });
+          return editableValue(row, "details", content, editable, index);
         })
         .join(""),
     });
   } else if (kind === "languages" && layout === "graphic") {
     body = render("languages", {
       ITEMS: items
-        .map((item) => {
-          const { name, score } = languageLevel(item);
-          return render("language", {
+        .map(({ value, row, index }) => {
+          const { name, score } = languageLevel(value);
+          const content = render("language", {
             NAME: esc(name),
             SCORE: String(score ?? 0),
             LABEL: score === null ? "" : `${score}%`,
           });
+          return editableValue(row, "details", content, editable, index);
         })
         .join(""),
     });
   } else if (rows.length === 1 && items.length === 1 && kind !== "languages") {
-    body = render("paragraph", { VALUE: esc(rows[0].details) });
+    const { row, value, index } = items[0];
+    body = render("paragraph", {
+      VALUE: editableValue(row, "details", esc(value), editable, index),
+    });
   } else {
     body = render("list", {
-      ITEMS: items.map((item) => render("bullet", { VALUE: rich(item) })).join(""),
+      ITEMS: items
+        .map(({ value, row, index }) =>
+          render("bullet", {
+            VALUE: editableValue(row, "details", rich(value), editable, index),
+          }),
+        )
+        .join(""),
     });
   }
 
-  return render("section", { KIND: kind, NAME: esc(name), BODY: body });
+  return render("section", {
+    KIND: kind,
+    NAME: editableValue(rows[0], "section", esc(name), editable),
+    BODY: body,
+  });
 }
 
-function emptyResume(layout?: ResumeLayout): string {
+const ATS_SECTION_NAMES: Array<[string, RegExp]> = [
+  ["Summary", /summary|about|profile|objective/],
+  ["Experience", /experience|employment|work/],
+  ["Education", /education|academic/],
+  ["Skills", /skill|language|framework|tool/],
+  ["Projects", /project/],
+  ["Certifications", /certification|certificate/],
+  ["Awards", /award/],
+  ["Publications", /publication|paper/],
+];
+
+function atsSectionName(name: string): string | undefined {
+  return ATS_SECTION_NAMES.find(([, pattern]) => pattern.test(name.toLowerCase()))?.[0];
+}
+
+function atsEntry(row: Row, editable: boolean): string {
+  const heading = [
+    row.title ? editableValue(row, "title", esc(row.title), editable) : "",
+    row.subtitle ? editableValue(row, "subtitle", esc(row.subtitle), editable) : "",
+  ]
+    .filter(Boolean)
+    .join(" — ");
+  const time = row.date
+    ? `<time>${editableValue(row, "date", esc(row.date), editable)}</time>`
+    : "";
+  const headingHtml = heading ? `<h3>${heading}${time}</h3>` : time ? `<h3>${time}</h3>` : "";
+  const details = splitWithIndices(row.details);
+  const detailsHtml = details.length
+    ? `<ul>${details
+        .map(
+          ({ value, index }) =>
+            `<li>${editableValue(row, "details", esc(value), editable, index)}</li>`,
+        )
+        .join("")}</ul>`
+    : "";
+  return `<article class="ats-entry">${headingHtml}${detailsHtml}</article>`;
+}
+
+function atsSection(name: string, rows: Row[], editable: boolean): string {
+  if (name === "Summary") {
+    const paragraphs = rows
+      .map((row) => {
+        const field = row.details ? "details" : row.title ? "title" : "subtitle";
+        const value = row.details || row.title || row.subtitle;
+        return value ? `<p>${editableValue(row, field, esc(value), editable)}</p>` : "";
+      })
+      .join("");
+    return paragraphs
+      ? `<section data-ats-section="Summary"><h2>${editableValue(rows[0], "section", "Summary", editable)}</h2>${paragraphs}</section>`
+      : "";
+  }
+  const content = rows.map((row) => atsEntry(row, editable)).join("");
+  return content
+    ? `<section data-ats-section="${esc(name)}"><h2>${editableValue(rows[0], "section", esc(name), editable)}</h2>${content}</section>`
+    : "";
+}
+
+function renderAtsResume(rows: Row[], editable = false): string {
+  let name = "";
+  let nameRow: Row | undefined;
+  let role = "";
+  let roleRow: Row | undefined;
+  const contacts: Array<{ value: string; row: Row; index: number }> = [];
+  const sections = new Map<string, Row[]>();
+
+  for (const row of rows) {
+    const key = row.section.trim().toLowerCase();
+    if (key === "name") {
+      if (row.title) {
+        name = row.title;
+        nameRow = row;
+      }
+      if (row.subtitle) {
+        role = row.subtitle;
+        roleRow = row;
+      }
+      continue;
+    }
+    if (key === "contact" || key === "email" || key === "phone") {
+      contacts.push(
+        ...splitWithIndices(row.details).map(({ value, index }) => ({ value, row, index })),
+      );
+      continue;
+    }
+    if (key === "photo") continue;
+    const section = atsSectionName(row.section);
+    if (section) sections.set(section, [...(sections.get(section) ?? []), row]);
+  }
+
+  const header = `<header><h1>${editableValue(nameRow, "title", esc(name), editable)}</h1>${role ? `<p>${editableValue(roleRow, "subtitle", esc(role), editable)}</p>` : ""}<p class="ats-contact">${contacts
+    .map(({ value, row, index }) => editableValue(row, "details", esc(value), editable, index))
+    .join(" · ")}</p></header>`;
+  const body = [...sections]
+    .map(([section, sectionRows]) => atsSection(section, sectionRows, editable))
+    .join("");
+  return `<article class="resume resume--ats">${header}<main>${body}</main></article>`;
+}
+
+function emptyResume(layout?: ResumeLayout, editable = false): string {
+  if (layout === "ats") return renderAtsResume([], editable);
   const header = render("header", {
     PHOTO: "",
     IDENTITY: "",
@@ -356,6 +624,7 @@ export function resumeToHtml(
   photoOverride = "",
   layout?: ResumeLayout,
   fallbackPhoto = "",
+  editable = false,
 ): string {
   const { rows, missing } = readRows(csv);
   if (missing.length) {
@@ -363,29 +632,47 @@ export function resumeToHtml(
       MESSAGE: `Resume view needs columns: ${COLS.join(", ")}. Missing: ${missing.join(", ")}. Use the Template button for the right format.`,
     });
   }
-  if (rows.length === 0) return emptyResume(layout);
+  if (rows.length === 0) return emptyResume(layout, editable);
+  if (layout === "ats") return renderAtsResume(rows, editable);
 
   let name = "";
+  let nameRow: Row | undefined;
   let role = "";
+  let roleRow: Row | undefined;
   let photo = "";
   let contactName = "Contact";
-  const contacts: { value: string; kind: "phone" | "mail" | "pin" | "web" }[] = [];
+  let contactRow: Row | undefined;
+  const contacts: Array<{
+    value: string;
+    kind: "phone" | "mail" | "pin" | "web";
+    row: Row;
+    index: number;
+  }> = [];
   const sections = new Map<string, Row[]>();
 
   for (const row of rows) {
     if (!row.section) continue;
     const key = row.section.toLowerCase();
     if (key === "name") {
-      name = row.title || name;
-      role = row.subtitle || role;
+      if (row.title) {
+        name = row.title;
+        nameRow = row;
+      }
+      if (row.subtitle) {
+        role = row.subtitle;
+        roleRow = row;
+      }
     } else if (key === "photo") {
       photo = safePhotoSrc(row.details) || photo;
     } else if (key === "contact" || key === "email") {
       contactName = key === "email" ? "Contact" : row.section;
+      contactRow = row;
       contacts.push(
-        ...split(row.details).map((value) => ({
+        ...splitWithIndices(row.details).map(({ value, index }) => ({
           value,
           kind: key === "email" ? "mail" : contactKind(value),
+          row,
+          index,
         })),
       );
     } else {
@@ -395,10 +682,10 @@ export function resumeToHtml(
 
   const shownPhoto = safePhotoSrc(photoOverride) || photo || safePhotoSrc(fallbackPhoto);
   const contactItems = contacts
-    .map(({ value, kind }) =>
+    .map(({ value, kind, row, index }) =>
       render("contact-item", {
         ICON: icon(kind),
-        VALUE: esc(value),
+        VALUE: editableValue(row, "details", esc(value), editable, index),
       }),
     )
     .join("");
@@ -412,11 +699,14 @@ export function resumeToHtml(
             : render("name", { VALUE: esc(name) });
         })()
       : render("name", { VALUE: esc(name) });
+  const editableDisplayName = editableValue(nameRow, "title", displayName, editable);
   const head = render("header", {
     PHOTO: shownPhoto ? render("photo", { SRC: esc(shownPhoto) }) : "",
     IDENTITY: render("identity", {
-      NAME: name ? displayName : "",
-      ROLE: role ? render("role", { VALUE: esc(role) }) : "",
+      NAME: name ? editableDisplayName : "",
+      ROLE: role
+        ? render("role", { VALUE: editableValue(roleRow, "subtitle", esc(role), editable) })
+        : "",
     }),
     CONTACTS:
       contactItems && !contactsInSection ? render("contact-list", { ITEMS: contactItems }) : "",
@@ -424,11 +714,14 @@ export function resumeToHtml(
   });
   const contactSection =
     contactItems && contactsInSection
-      ? render("contact-section", { NAME: esc(contactName), ITEMS: contactItems })
+      ? render("contact-section", {
+          NAME: editableValue(contactRow, "section", esc(contactName), editable),
+          ITEMS: contactItems,
+        })
       : "";
   const renderedSections = [...sections].map(([sectionName, sectionRows]) => ({
     kind: kindOf(sectionName),
-    html: renderSection(sectionName, sectionRows, layout),
+    html: renderSection(sectionName, sectionRows, layout, editable),
   }));
 
   if (layout === "uiux") {
@@ -499,11 +792,48 @@ export function buildResumeDocument(
   const safeCss = css.replace(/<\/style/gi, "<\\/style");
   return render("document", {
     RESUME_CSS: safeCss,
-    FONT_STYLESHEET: `<link rel="stylesheet" href="${RESUME_FONTS_URL}">`,
+    FONT_STYLESHEET: layout === "ats" ? "" : `<link rel="stylesheet" href="${RESUME_FONTS_URL}">`,
     LAYOUT: layout ?? "",
     RESUME: resumeToHtml(csv, photo, layout, fallbackPhoto),
     PREVIEW_SCRIPT: "",
   });
+}
+
+const RESUME_THUMBNAIL_HEIGHT_SCRIPT = `<script>
+(function () {
+  function reportHeight() {
+    var page = document.querySelector("#resume-content .resume");
+    var height = Math.ceil(Math.max(
+      document.documentElement.scrollHeight,
+      document.body.scrollHeight,
+      page ? page.offsetTop + page.scrollHeight : 0
+    ));
+    window.parent.postMessage({
+      type: "vizify:resume-thumbnail-height",
+      height: height
+    }, "*");
+  }
+  if (window.ResizeObserver) {
+    var observer = new ResizeObserver(reportHeight);
+    observer.observe(document.documentElement);
+    var page = document.querySelector("#resume-content .resume");
+    if (page) observer.observe(page);
+  }
+  window.addEventListener("load", reportHeight);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(reportHeight);
+  reportHeight();
+})();
+</script>`;
+
+/** Adds height reporting to the rendered resume for full-page, scaled gallery previews. */
+export function buildResumeThumbnailDocument(
+  csv: string,
+  css: string,
+  layout?: ResumeLayout,
+): string {
+  return buildResumeDocument(csv, css, "", layout)
+    .replace(/\r\n?/g, "\n")
+    .replace("</body>", `${RESUME_THUMBNAIL_HEIGHT_SCRIPT}</body>`);
 }
 
 export function buildResumePreviewDocument(css: string, layout?: ResumeLayout): string {

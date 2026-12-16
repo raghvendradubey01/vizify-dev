@@ -5,6 +5,7 @@ import {
   RESUME_FONT_CATEGORIES,
   RESUME_TYPOGRAPHY_PRESETS,
 } from "@/lib/resume/typography";
+import type { ThemeOption } from "@/lib/resume/resume";
 import { fieldClass, labelClass } from "./fieldStyles";
 
 const accentColors = [
@@ -40,7 +41,7 @@ export default function StyleSection({
   onThemeChange: (themeId: string) => void;
   onResetStyle: () => void;
   customCss: boolean;
-  themes: Array<{ id: string; name: string; hint?: string }>;
+  themes: Array<Pick<ThemeOption, "id" | "name" | "hint" | "category" | "ats">>;
   mode?: "all" | "design" | "layout";
   previewName?: string;
   previewTitle?: string;
@@ -49,6 +50,7 @@ export default function StyleSection({
     accentColors.find(({ color }) => color === style.accent)?.name ??
     `Custom ${style.accent.toUpperCase()}`;
   const selectedPreset = RESUME_TYPOGRAPHY_PRESETS.find(({ id }) => id === style.typography);
+  const standardThemes = themes.filter((theme) => !theme.ats);
 
   return (
     <section className="p-4">
@@ -227,7 +229,7 @@ export default function StyleSection({
             <div className="mt-5">
               <p className={labelClass}>Choose your style</p>
               <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {themes.map((item) => (
+                {standardThemes.map((item) => (
                   <button
                     key={item.id}
                     type="button"

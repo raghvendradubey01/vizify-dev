@@ -110,4 +110,50 @@ describe("printHtml", () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
+
+  it("keeps ATS print zoom at or above 85% without overriding the content width", async () => {
+    const resume = document.createElement("article");
+    resume.className = "resume resume--ats";
+    Object.defineProperties(resume, {
+      offsetWidth: { value: 700 },
+      offsetHeight: { value: 2400 },
+      scrollWidth: { value: 700 },
+      scrollHeight: { value: 2400 },
+    });
+    const styles = document.createElement("style");
+    styles.textContent = "@page { size: A4 portrait; margin: 12mm; }";
+    const print = vi.fn();
+    const contentWindow = {
+      document: {
+        documentElement: { classList: { add: vi.fn() } },
+        querySelector: vi.fn((selector: string) =>
+          selector === "#resume-styles" ? styles : resume,
+        ),
+        body: { scrollHeight: 0 },
+        fonts: { ready: Promise.resolve() },
+        images: [],
+      },
+      focus: vi.fn(),
+      addEventListener: vi.fn(),
+      print,
+    } as unknown as Window;
+    let frame: HTMLIFrameElement | undefined;
+    vi.spyOn(document.body, "appendChild").mockImplementation((element) => {
+      frame = element as HTMLIFrameElement;
+      Object.defineProperty(frame, "contentWindow", { value: contentWindow });
+      return element;
+    });
+
+    vi.useFakeTimers();
+    printHtml("<html></html>", { fitResumeToPage: true });
+    await frame?.onload?.call(frame, new Event("load"));
+
+    expect(Number(resume.style.zoom)).toBe(0.85);
+    expect(resume.style.width).toBe("");
+    expect(resume.style.maxWidth).toBe("");
+    expect(print).toHaveBeenCalledOnce();
+    vi.runAllTimers();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 });

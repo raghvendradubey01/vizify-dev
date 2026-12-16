@@ -65,6 +65,9 @@ Recent contributions follow this shape (see the Pop theme, #46):
 4. Check `src/components/Playground.tsx` if the theme needs UI wiring.
 5. Include a screenshot of the theme in the PR.
 
+Role-based ATS themes are defined in `src/lib/resume/ats-templates.ts`; `atsStyle` selects a shared
+company-neutral layout in `src/lib/resume/themes/ats-*.css`, layered with the role-specific CSS.
+
 ## Reporting bugs and security issues
 
 Use GitHub issues for bugs and feature requests. For vulnerabilities, follow

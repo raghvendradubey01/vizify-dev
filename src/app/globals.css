@@ -371,6 +371,76 @@ body {
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+.template-marquee {
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+}
+
+.template-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: template-marquee-scroll 60s linear infinite;
+}
+
+.template-marquee-group {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding-right: 12px;
+  white-space: nowrap;
+}
+
+.template-marquee:hover .template-marquee-track,
+.template-marquee:focus-within .template-marquee-track {
+  animation-play-state: paused;
+}
+
+.template-preview-backdrop {
+  animation: template-preview-fade-in 160ms ease-out both;
+}
+
+.template-preview-dialog {
+  animation: template-preview-enter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes template-marquee-scroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes template-preview-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes template-preview-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .template-marquee {
+    overflow-x: auto;
+    mask-image: none;
+  }
+
+  .template-marquee-track {
+    animation: none;
+  }
+}
+
 .vizify-hero-grid {
   background-image:
     radial-gradient(circle 280px at 50% 42%, var(--hero-accent), transparent 78%),
@@ -625,6 +695,33 @@ body {
   .simple-resume-layout[data-preview-orientation="landscape"] {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto;
+  }
+
+  .simple-resume-layout[data-quick-form="closed"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.resume-preview-toolbar-container {
+  container-type: inline-size;
+}
+
+@container (min-width: 560px) {
+  .resume-preview-toolbar {
+    min-height: 40px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .resume-preview-toolbar__details {
+    flex: 1 1 0%;
+  }
+
+  .resume-preview-toolbar__actions {
+    flex: 0 0 auto;
+    justify-content: flex-end;
   }
 }
 

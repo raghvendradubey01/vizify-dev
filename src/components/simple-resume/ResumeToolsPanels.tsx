@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { parseCsv } from "@/lib/csv-parser";
 import { parseResume, toCsv, type ResumeStyleSettings } from "@/lib/resume/form";
 
@@ -20,7 +20,7 @@ const SAMPLE_JOB_POSTINGS = [
   },
 ] as const;
 
-type TailorResponse = {
+export type TailorResponse = {
   reply?: string;
   changes?: string[];
   proposal?: {
@@ -208,6 +208,211 @@ export function AiTailorPanel({
         </div>
       )}
     </section>
+  );
+}
+
+export function AiResumeHelper({
+  csv,
+  signedIn,
+  enabled,
+  onApply,
+}: {
+  csv: string;
+  signedIn: boolean;
+  enabled: boolean;
+  onApply: (csv: string) => void;
+}) {
+  const [prompt, setPrompt] = useState("");
+  const [result, setResult] = useState<TailorResponse | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function submitPrompt(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const message = prompt.trim();
+    if (!enabled || loading || !message) return;
+    if (!signedIn) {
+      setError("Sign in to use the AI helper.");
+      return;
+    }
+
+    setError("");
+    setResult(null);
+    setLoading(true);
+    try {
+      const response = await fetch("/api/ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          csv,
+          messages: [{ role: "user", content: message }],
+        }),
+      });
+      const body = (await response.json()) as TailorResponse;
+      if (!response.ok) {
+        const apiError = typeof body.error === "string" ? body.error : body.error?.message;
+        setError(apiError ?? body.message ?? `AI helper failed (${response.status}).`);
+      } else {
+        setResult(body);
+      }
+    } catch {
+      setError("Could not reach the AI helper. Check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="fixed bottom-3 left-1/2 z-30 w-[min(420px,calc(100vw-24px))] -translate-x-1/2">
+      {(error || result) && (
+        <section
+          aria-live="polite"
+          className="mb-2 max-h-[45dvh] overflow-y-auto rounded-xl border border-[#e2e2e2] bg-white p-4 text-sm shadow-lg"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              {error ? (
+                <>
+                  <p role="alert" className="text-red-700">
+                    {error}
+                  </p>
+                  {!signedIn && (
+                    <Link
+                      href="/sign-in?next=%2Feditor"
+                      className="mt-2 inline-flex font-semibold text-[#276ef1] underline"
+                    >
+                      Sign in
+                    </Link>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p className="font-medium text-[#111111]">
+                    {result?.reply || "Here is the suggestion."}
+                  </p>
+                  {result?.changes && result.changes.length > 0 && (
+                    <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-[#545454]">
+                      {result.changes.map((change, index) => (
+                        <li key={`${index}-${change}`}>{change}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {result?.proposal && (
+                    <div className="mt-3 border-t border-[#e2e2e2] pt-3">
+                      <p className="text-xs font-semibold text-[#111111]">
+                        Review suggested changes
+                      </p>
+                      <ul className="mt-2 max-h-32 space-y-1 overflow-y-auto font-mono text-[10px] leading-4">
+                        {result.proposal.diff.lines
+                          .filter(({ type }) => type !== "same")
+                          .map(({ type, line }, index) => (
+                            <li
+                              key={`${type}-${index}-${line}`}
+                              className={
+                                type === "add"
+                                  ? "rounded bg-green-50 px-2 py-1 text-green-900"
+                                  : "rounded bg-red-50 px-2 py-1 text-red-900 line-through"
+                              }
+                            >
+                              <span aria-hidden="true">{type === "add" ? "+ " : "− "}</span>
+                              {line}
+                            </li>
+                          ))}
+                      </ul>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onApply(result.proposal!.csv);
+                          setPrompt("");
+                          setResult(null);
+                        }}
+                        className="mt-3 rounded-md bg-[#111111] px-3 py-2 text-xs font-semibold text-white hover:bg-[#333333]"
+                      >
+                        Apply to resume
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+            <button
+              type="button"
+              aria-label="Dismiss AI helper response"
+              onClick={() => {
+                setError("");
+                setResult(null);
+              }}
+              className="shrink-0 rounded px-1 text-lg leading-none text-[#757575] hover:bg-[#f1f1f1]"
+            >
+              ×
+            </button>
+          </div>
+        </section>
+      )}
+      <form
+        onSubmit={(event) => void submitPrompt(event)}
+        className="flex h-11 items-center gap-2 rounded-full border border-[#e2e2e2] bg-white px-3 shadow-lg"
+      >
+        <svg
+          aria-hidden="true"
+          className="size-4 shrink-0 text-[#757575]"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M10 2.5 11.6 7l4.5 1.6L11.6 10 10 14.5 8.4 10 3.9 8.6 8.4 7 10 2.5Z" />
+          <path d="m15.4 12.6.7 2 .7.3-.7.3-.7 2-.7-2-.7-.3.7-.3.7-2Z" />
+        </svg>
+        <label className="sr-only" htmlFor="resume-ai-helper-prompt">
+          Optional AI helper
+        </label>
+        <input
+          id="resume-ai-helper-prompt"
+          aria-label="Optional AI helper"
+          value={prompt}
+          onChange={(event) => setPrompt(event.target.value)}
+          maxLength={4000}
+          disabled={!enabled || loading}
+          placeholder={
+            enabled
+              ? 'Optional AI helper… e.g. "Change name to Rohan" or "Add Docker"'
+              : "AI helper is disabled for this deployment"
+          }
+          className="min-w-0 flex-1 bg-transparent text-xs text-[#111111] outline-none placeholder:text-[#858585] disabled:cursor-not-allowed"
+        />
+        <button
+          type="submit"
+          aria-label="Send AI request"
+          disabled={!enabled || loading || !prompt.trim()}
+          className="grid size-8 shrink-0 place-items-center rounded-full bg-[#111111] text-white transition-colors hover:bg-[#333333] disabled:cursor-not-allowed disabled:bg-[#a0a0a0]"
+        >
+          {loading ? (
+            <span className="size-3 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+          ) : (
+            <svg
+              aria-hidden="true"
+              className="size-4"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M4 10h11M10 5l5 5-5 5" />
+            </svg>
+          )}
+        </button>
+      </form>
+      <p className="mt-1 text-center text-[10px] text-[#757575]">
+        {enabled
+          ? "Uses one AI credit · Suggested changes are only applied after review"
+          : "Enable the AI Tailor feature to use this helper"}
+      </p>
+    </div>
   );
 }
 

@@ -30,7 +30,12 @@ vi.mock("./templates.html", () => ({
   `,
 }));
 
-import { buildResumeDocument, buildResumePreviewDocument, resumeToHtml } from "./index";
+import {
+  buildResumeDocument,
+  buildResumePreviewDocument,
+  buildResumeThumbnailDocument,
+  resumeToHtml,
+} from "./index";
 
 describe("resume themes", () => {
   it("starts with the Software Engineer profession template", () => {
@@ -79,6 +84,8 @@ describe("resume themes", () => {
     expect(document).not.toContain("(settings.pageHeight * 0.985) / contentHeight");
     expect(document).toContain("prefers-reduced-motion: no-preference");
     expect(document).toContain('type: "vizify:resume-preview-height"');
+    expect(document).toContain('event.data.type !== "vizify:resume-inline-edit-result"');
+    expect(document).toContain('type: "vizify:resume-inline-edit"');
     expect(document).toContain("ResizeObserver(reportHeight)");
     expect(document).toContain("page ? Math.ceil(page.scrollHeight) : 0");
     expect(document).toContain('content.querySelector(".resume")');
@@ -98,8 +105,23 @@ describe("resume themes", () => {
     expect(document).not.toContain("<script>");
   });
 
+  it("renders a full resume document with height reporting for scaled thumbnails", () => {
+    const document = buildResumeThumbnailDocument(
+      "section,title,subtitle,date,details\nName,Avery Patel,Research Student,,\n",
+      ".resume {\r\n  color: red;\r\n}",
+      "ats",
+    );
+
+    expect(document).toContain("Avery Patel");
+    expect(document).toContain("Research Student");
+    expect(document).toContain('type: "vizify:resume-thumbnail-height"');
+    expect(document).toContain('data-layout="ats"');
+    expect(document).not.toContain("\r");
+  });
+
   it("loads styles for every resume theme", () => {
     expect(loadResumeThemes()).toHaveLength(RESUME_THEME_DEFS.length);
+    expect(RESUME_THEME_DEFS.filter((theme) => theme.ats)).toHaveLength(17);
   });
 });
 
@@ -124,10 +146,66 @@ describe("resume CSV headers", () => {
     expect(html).toContain('<article class="resume">');
   });
 
+  describe("ATS resume layout", () => {
+    it("renders escaped, single-column semantic content without the photo or unsupported sections", () => {
+      const csv = `section,title,subtitle,date,details
+  Name,Ada Lovelace,Software Engineer,,
+  Photo,,,,https://example.com/photo.jpg
+  Contact,,,,ada@example.com | +1 415 555 0134
+  Summary,,,,"Builds safe systems <without markup>."
+  Experience,Engineer,Analytical Engines,Mar 2024 – Present,"Improved throughput by 20%.|Reduced review time by 3 hours."
+  Education,B.S. Mathematics,London College,2024,
+  Skills,,,,TypeScript|Python
+  References,Grace Hopper,Engineering,,`;
+      const html = resumeToHtml(csv, "https://example.com/override.jpg", "ats");
+
+      expect(html).toContain("<header><h1>Ada Lovelace</h1>");
+      expect(html).toContain('<p class="ats-contact">ada@example.com · +1 415 555 0134</p>');
+      expect(html).toContain("<h2>Summary</h2><p>Builds safe systems &lt;without markup&gt;.</p>");
+      expect(html).toContain(
+        "<h3>Engineer — Analytical Engines<time>Mar 2024 – Present</time></h3>",
+      );
+      expect(html).toContain("<h2>Experience</h2>");
+      expect(html).toContain("<h2>Education</h2>");
+      expect(html).not.toContain("example.com/photo.jpg");
+      expect(html).not.toContain("References");
+      expect(html).not.toContain("<img");
+      expect(html).not.toContain("<svg");
+      expect(html).not.toContain("<table");
+    });
+
+    it("uses print-safe styles without external fonts", () => {
+      const html = buildResumeDocument(
+        "section,title,subtitle,date,details\nName,Ada Lovelace,Engineer,,",
+        "@page { size: A4 portrait; margin: 12mm; }",
+        "https://example.com/photo.jpg",
+        "ats",
+      );
+
+      expect(html).toContain("@page { size: A4 portrait; margin: 12mm; }");
+      expect(html).toContain('data-layout="ats"');
+      expect(html).not.toContain("fonts.googleapis.com");
+      expect(html).not.toContain("<img");
+    });
+  });
+
   it("renders a CSV with the standard header", () => {
     const html = resumeToHtml("section,title,subtitle,date,details\nName,Ada Lovelace,Engineer,,");
 
     expect(html).toContain("Ada Lovelace");
+  });
+
+  it("adds inline edit targets only to editable resume previews", () => {
+    const csv = `section,title,subtitle,date,details
+Name,Ada Lovelace,Engineer,,
+Summary,,,,Builds safe systems`;
+
+    const editable = resumeToHtml(csv, "", undefined, "", true);
+    const staticHtml = resumeToHtml(csv);
+
+    expect(editable).toContain('data-vizify-edit="title" data-vizify-row="1"');
+    expect(editable).toContain('data-vizify-edit="details" data-vizify-row="2"');
+    expect(staticHtml).not.toContain("data-vizify-edit");
   });
 
   it("renders contact details once in the default layout", () => {

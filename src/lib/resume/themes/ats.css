@@ -1,0 +1,96 @@
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: #fff;
+  color: #111;
+}
+.resume--ats {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 12mm;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: none;
+  color: #111;
+  font:
+    10.5pt/1.3 Arial,
+    Calibri,
+    Helvetica,
+    sans-serif;
+}
+.resume--ats h1 {
+  margin: 0;
+  font-size: 22pt;
+  line-height: 1.12;
+}
+.resume--ats header p {
+  margin: 5pt 0 0;
+}
+.resume--ats .ats-contact {
+  overflow-wrap: anywhere;
+}
+.resume--ats section {
+  margin-top: 13pt;
+}
+.resume--ats h2 {
+  margin: 0 0 6pt;
+  font-size: 12pt;
+  line-height: 1.2;
+}
+.resume--ats h3 {
+  margin: 7pt 0 2pt;
+  font-size: 11pt;
+  line-height: 1.25;
+}
+.resume--ats time {
+  margin-left: 6pt;
+  white-space: nowrap;
+}
+.resume--ats p {
+  margin: 2pt 0;
+}
+.resume--ats ul {
+  margin: 2pt 0 5pt;
+  padding-left: 18pt;
+}
+.resume--ats li {
+  margin: 1pt 0;
+  padding-left: 1pt;
+  overflow-wrap: anywhere;
+}
+.resume--ats .ats-entry {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+@media print {
+  body {
+    background: #fff;
+  }
+  .resume--ats {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    font-size: 11.2pt;
+  }
+  .resume--ats p,
+  .resume--ats li,
+  .resume--ats time {
+    font-size: 11.2pt;
+  }
+  .resume--ats h2 {
+    font-size: 12.5pt;
+  }
+  .resume--ats h3 {
+    font-size: 11.5pt;
+  }
+}

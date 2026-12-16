@@ -7,6 +7,7 @@ import {
   type NormalizedResumeStyleSettings,
   type ResumeData,
 } from "@/lib/resume/form";
+import type { ThemeOption } from "@/lib/resume/resume";
 import { PROFESSION_PRESETS, type ProfessionPresetId } from "@/lib/resume/presets";
 import AboutSection from "./simple-resume/AboutSection";
 import ExperienceSection from "./simple-resume/ExperienceSection";
@@ -29,6 +30,7 @@ export default function SimpleResumeForm({
   onResetStyle,
   customCss,
   themes,
+  photoSet = false,
   activeTab: activeTabProp,
   showTabs = true,
   styleView = "all",
@@ -44,7 +46,8 @@ export default function SimpleResumeForm({
   onThemeChange: (themeId: string) => void;
   onResetStyle: () => void;
   customCss: boolean;
-  themes: Array<{ id: string; name: string; hint?: string }>;
+  themes: Array<Pick<ThemeOption, "id" | "name" | "hint" | "category" | "ats">>;
+  photoSet?: boolean;
   activeTab?: "content" | "design";
   showTabs?: boolean;
   styleView?: "all" | "design" | "layout";
@@ -370,6 +373,7 @@ export default function SimpleResumeForm({
             onResetStyle={onResetStyle}
             customCss={customCss}
             themes={themes}
+            photoSet={photoSet}
             previewName={data.profile.name}
             previewTitle={data.profile.title}
           />

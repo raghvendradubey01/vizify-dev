@@ -230,15 +230,19 @@ export function printHtml(
           const pageHeight = (pageSize.heightMm * 96) / 25.4;
           const contentWidth = Math.max(resume.offsetWidth, resume.scrollWidth);
           const contentHeight = Math.max(resume.offsetHeight, resume.scrollHeight);
-          const zoom = Math.min(
+          const isAtsResume = resume.classList.contains("resume--ats");
+          const measuredZoom = Math.min(
             1,
             (pageWidth * 0.985) / contentWidth,
             (pageHeight * 0.985) / contentHeight,
           );
+          const zoom = isAtsResume ? Math.max(0.85, measuredZoom) : measuredZoom;
           resume.style.zoom = String(zoom);
-          const pageWidthAtZoom = `${pageSize.widthMm / zoom}mm`;
-          resume.style.setProperty("width", pageWidthAtZoom, "important");
-          resume.style.setProperty("max-width", pageWidthAtZoom, "important");
+          if (!isAtsResume) {
+            const pageWidthAtZoom = `${pageSize.widthMm / zoom}mm`;
+            resume.style.setProperty("width", pageWidthAtZoom, "important");
+            resume.style.setProperty("max-width", pageWidthAtZoom, "important");
+          }
         }
       }
       if (fitTableWidth) splitWideTable(win.document);

@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Logo from "@/components/Logo";
+import TemplateGallery from "@/components/TemplateGallery";
 import { useUser } from "@/app/hooks/useUser";
 import { listProjects } from "@/lib/cloud";
+import type { GalleryTheme } from "@/lib/resume/gallery-themes";
 
 function LandingLogo({
   onDark = false,
@@ -796,7 +798,7 @@ const careerVersions = [
 ];
 
 const footerTargets: Record<string, string> = {
-  "Design & Themes": "#experience",
+  "Design & Themes": "/templates",
   "Product Tour": "#experience",
   "How It Works": "#data-control",
   FAQ: "#faq",
@@ -839,7 +841,7 @@ function ProductHuntBanner() {
   );
 }
 
-export default function LaunchPage() {
+export default function LaunchPage({ themes }: { themes: GalleryTheme[] }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [workspaceProjects, setWorkspaceProjects] = useState<{
     userId: string;
@@ -898,8 +900,11 @@ export default function LaunchPage() {
           aria-label="Primary"
           className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-[28px] text-[13px] font-medium text-white/85 md:flex"
         >
+          <a href="#templates" className="hover:text-white">
+            Templates
+          </a>
           <a href="#experience" className="hover:text-white">
-            Product
+            Features
           </a>
           <a href="#data-control" className="hover:text-white">
             How It Works
@@ -980,7 +985,8 @@ export default function LaunchPage() {
             >
               <div className="grid gap-[3px]">
                 {[
-                  ["Product", "#experience"],
+                  ["Templates", "#templates"],
+                  ["Features", "#experience"],
                   ["How It Works", "#data-control"],
                   ["FAQ", "#faq"],
                   ["Projects", projectsHref],
@@ -1098,6 +1104,8 @@ export default function LaunchPage() {
             </div>
           </div>
         </section>
+
+        <TemplateGallery themes={themes} />
 
         <section
           id="data-control"
