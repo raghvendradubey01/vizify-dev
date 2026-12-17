@@ -1,5 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import Logo from "@/components/Logo";
+
+export const metadata: Metadata = {
+  title: "ATS-Friendly Resume Templates",
+  description:
+    "Browse free ATS-safe resume themes and preview them in Vizify's resume builder.",
+  alternates: { canonical: "/templates" },
+  openGraph: { url: "https://www.vizify.dev/templates" },
+};
 
 export default function TemplatesPage() {
   return (

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import Dashboard from "@/components/Dashboard";
@@ -6,6 +7,11 @@ import { listProjectsForUser } from "@/lib/project-server";
 import { DEFAULT_RESUME_THEME_ID } from "@/lib/resume/resume";
 import { loadResumeThemes } from "@/lib/resume/themes/load";
 import { currentUser } from "@/lib/session";
+
+export const metadata: Metadata = {
+  title: "Your Projects",
+  robots: { index: false, follow: false },
+};
 
 export const instant = false;
 

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { notFound, redirect } from "next/navigation";
@@ -8,6 +9,11 @@ import { ProjectReadError, readProjectForUser } from "@/lib/project-server";
 import { currentUser } from "@/lib/session";
 import { isViewEnabled } from "@/lib/features";
 import type { CloudProject } from "@/lib/cloud";
+
+export const metadata: Metadata = {
+  title: "Resume Project",
+  robots: { index: false, follow: false },
+};
 
 async function ProjectEditorContent({ params }: { params: Promise<{ projectId: string }> }) {
   await connection();
