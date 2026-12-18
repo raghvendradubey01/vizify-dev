@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
 import LegalPage from "@/components/LegalPage";
 
-export const metadata: Metadata = { title: "Privacy Policy · Vizify" };
+export const metadata: Metadata = {
+  title: "Privacy Policy",
+  description:
+    "How Vizify handles local browser storage, optional cloud sync, cookies, and data deletion.",
+  alternates: { canonical: "/privacy" },
+  openGraph: { url: "https://www.vizify.dev/privacy" },
+};
 
 export default function Page() {
   return (

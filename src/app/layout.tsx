@@ -12,20 +12,19 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Vizify — Your career deserves more than a resume",
+  title: {
+    default: "Vizify — Free ATS Resume Builder & CSV Career Studio",
+    template: "%s · Vizify",
+  },
   description:
     "Minimalist resume studio with live themes, Truth-Lock honest AI job tailoring, ATS readability checks, and instant print-ready PDF export.",
   metadataBase: new URL("https://www.vizify.dev"),
-  alternates: {
-    canonical: "/",
-  },
   icons: {
     icon: "/images/vizify-logo-mark.png",
   },
   openGraph: {
     type: "website",
     siteName: "Vizify",
-    url: "https://www.vizify.dev/",
     title: "Vizify — Your career deserves more than a resume",
     description:
       "Live themes with auto-reflow, Truth-Lock AI tailoring, ATS readability checks, and instant print-ready PDFs. Free in your browser.",
