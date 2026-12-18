@@ -1,0 +1,87 @@
+.resume--ats {
+  padding: 14mm 15mm;
+  color: #233448;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.resume--ats > header {
+  padding: 4pt 0 11pt;
+  border-bottom: 3px double #28415d;
+  text-align: center;
+}
+
+.resume--ats > header h1 {
+  color: #1d3550;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 25pt;
+  font-weight: 700;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+}
+
+.resume--ats > header > p:first-of-type {
+  margin-top: 5pt;
+  color: #34516e;
+  font-weight: 600;
+}
+
+.resume--ats > header .ats-contact {
+  margin-top: 7pt;
+  color: #657487;
+  font-size: 8.5pt;
+}
+
+.resume--ats section {
+  margin-top: 12pt;
+}
+
+.resume--ats section h2 {
+  margin-bottom: 5pt;
+  padding-bottom: 3pt;
+  border-bottom: 1px solid #adbdce;
+  color: #1d3550;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 10.5pt;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.resume--ats section[data-ats-section="Experience"] {
+  counter-reset: ats-job;
+}
+
+.resume--ats section[data-ats-section="Experience"] .ats-entry {
+  position: relative;
+  padding-left: 21pt;
+}
+
+.resume--ats section[data-ats-section="Experience"] .ats-entry::before {
+  position: absolute;
+  top: 7pt;
+  left: 0;
+  display: grid;
+  width: 15pt;
+  height: 15pt;
+  place-items: center;
+  border-radius: 50%;
+  background: #1d3550;
+  color: #fff;
+  content: counter(ats-job, decimal-leading-zero);
+  counter-increment: ats-job;
+  font-size: 6.5pt;
+  font-weight: 700;
+}
+
+.resume--ats h3 {
+  color: #28415d;
+}
+
+.resume--ats section[data-ats-section="Skills"] .ats-entry ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16pt;
+}
+
+.resume--ats section[data-ats-section="Skills"] li::marker {
+  color: #54708d;
+}

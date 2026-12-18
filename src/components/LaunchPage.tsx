@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Logo from "@/components/Logo";
+import ResumeStartDialog from "@/components/ResumeStartDialog";
 import { useUser } from "@/app/hooks/useUser";
 import { listProjects } from "@/lib/cloud";
 
@@ -796,7 +797,6 @@ const careerVersions = [
 ];
 
 const footerTargets: Record<string, string> = {
-  "Design & Themes": "#experience",
   "Product Tour": "#experience",
   "How It Works": "#data-control",
   FAQ: "#faq",
@@ -841,6 +841,7 @@ function ProductHuntBanner() {
 
 export default function LaunchPage() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [resumeStartOpen, setResumeStartOpen] = useState(false);
   const [workspaceProjects, setWorkspaceProjects] = useState<{
     userId: string;
     count: number;
@@ -899,7 +900,7 @@ export default function LaunchPage() {
           className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-[28px] text-[13px] font-medium text-white/85 md:flex"
         >
           <a href="#experience" className="hover:text-white">
-            Product
+            Features
           </a>
           <a href="#data-control" className="hover:text-white">
             How It Works
@@ -938,12 +939,13 @@ export default function LaunchPage() {
               >
                 Sign in
               </Link>
-              <Link
-                href="/editor"
-                className="inline-flex items-center gap-[7px] rounded-[8px] bg-white px-[16px] py-[9px] font-semibold text-black transition-colors hover:bg-[#f1f1f1]"
+              <button
+                type="button"
+                onClick={() => setResumeStartOpen(true)}
+                className="inline-flex cursor-pointer items-center gap-[7px] rounded-[8px] bg-white px-[16px] py-[9px] font-semibold text-black transition-colors hover:bg-[#f1f1f1]"
               >
                 Start free <span aria-hidden="true">→</span>
-              </Link>
+              </button>
             </>
           )}
         </div>
@@ -980,7 +982,7 @@ export default function LaunchPage() {
             >
               <div className="grid gap-[3px]">
                 {[
-                  ["Product", "#experience"],
+                  ["Features", "#experience"],
                   ["How It Works", "#data-control"],
                   ["FAQ", "#faq"],
                   ["Projects", projectsHref],
@@ -1014,13 +1016,26 @@ export default function LaunchPage() {
                     Sign in
                   </Link>
                 )}
-                <Link
-                  href="/editor"
-                  onClick={() => setMenuOpen(false)}
-                  className="flex-1 rounded-[8px] bg-white px-[10px] py-[9px] text-center text-[13px] font-semibold text-black"
-                >
-                  {user ? "Open Studio" : "Get Started"}
-                </Link>
+                {user ? (
+                  <Link
+                    href="/editor"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex-1 rounded-[8px] bg-white px-[10px] py-[9px] text-center text-[13px] font-semibold text-black"
+                  >
+                    Open Studio
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setResumeStartOpen(true);
+                    }}
+                    className="flex-1 cursor-pointer rounded-[8px] bg-white px-[10px] py-[9px] text-center text-[13px] font-semibold text-black"
+                  >
+                    Get Started
+                  </button>
+                )}
               </div>
             </nav>
           </div>
@@ -1060,12 +1075,13 @@ export default function LaunchPage() {
               tailoring—ready to export cleanly whenever opportunity knocks.
             </p>
             <div className="mt-[30px] flex flex-col items-center justify-center gap-[12px] sm:flex-row">
-              <Link
-                href="/editor"
-                className="flex h-[48px] w-full items-center justify-center gap-[12px] rounded-[8px] bg-uber-black px-[18px] text-[14px] font-semibold text-uber-white shadow-uber-sm transition-colors hover:bg-uber-inverse-hover sm:w-auto sm:min-w-[200px]"
+              <button
+                type="button"
+                onClick={() => setResumeStartOpen(true)}
+                className="flex h-[48px] w-full cursor-pointer items-center justify-center gap-[12px] rounded-[8px] bg-uber-black px-[18px] text-[14px] font-semibold text-uber-white shadow-uber-sm transition-colors hover:bg-uber-inverse-hover sm:w-auto sm:min-w-[200px]"
               >
                 Start Building Free <ArrowIcon />
-              </Link>
+              </button>
               <Link
                 href="#data-control"
                 className="flex h-[48px] w-full items-center justify-center rounded-[8px] bg-uber-surface-alt px-[18px] text-[14px] font-semibold text-uber-ink transition-colors hover:bg-uber-bg sm:w-auto sm:min-w-[160px]"
@@ -1454,8 +1470,9 @@ export default function LaunchPage() {
                   signup required.
                 </p>
                 <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                  <Link
-                    href="/editor"
+                  <button
+                    type="button"
+                    onClick={() => setResumeStartOpen(true)}
                     className="inline-flex min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-white px-6 py-3 text-[14px] font-medium text-zinc-950 transition-colors hover:bg-zinc-100"
                   >
                     Create Your Resume Free
@@ -1472,7 +1489,7 @@ export default function LaunchPage() {
                       <path d="M5 12h14" />
                       <path d="m12 5 7 7-7 7" />
                     </svg>
-                  </Link>
+                  </button>
                 </div>
               </div>
             </div>
@@ -1517,7 +1534,7 @@ export default function LaunchPage() {
             </a>
           </div>
           {[
-            ["Workspace", ["Resume Builder", "Design & Themes"]],
+            ["Workspace", ["Resume Builder"]],
             ["Overview", ["Product Tour", "How It Works", "FAQ"]],
             ["Resources", ["Privacy", "Terms of Use"]],
           ].map(([title, links]) => (
@@ -1543,6 +1560,7 @@ export default function LaunchPage() {
           <span>© 2026 Vizify. All rights reserved.</span>
         </div>
       </footer>
+      <ResumeStartDialog open={resumeStartOpen} onClose={() => setResumeStartOpen(false)} />
     </div>
   );
 }

@@ -1,8 +1,9 @@
 "use client";
 
 import type { NormalizedResumeStyleSettings } from "@/lib/resume/form";
-import { DEFAULT_RESUME_THEME_ID } from "@/lib/resume/resume";
+import { DEFAULT_RESUME_THEME_ID, type ThemeOption } from "@/lib/resume/resume";
 import { RESUME_TYPOGRAPHY_PRESETS } from "@/lib/resume/typography";
+import AtsTemplateFilters from "./AtsTemplateFilters";
 
 type QuickStylePreset = Extract<
   (typeof RESUME_TYPOGRAPHY_PRESETS)[number],
@@ -92,6 +93,7 @@ export default function DesignStudioPanel({
   onResetStyle,
   customCss,
   themes,
+  photoSet = false,
   previewName = "Alex Morgan",
   previewTitle = "SOFTWARE ENGINEER",
 }: {
@@ -101,7 +103,8 @@ export default function DesignStudioPanel({
   onThemeChange: (themeId: string) => void;
   onResetStyle: () => void;
   customCss: boolean;
-  themes: Array<{ id: string; name: string; hint?: string }>;
+  themes: Array<Pick<ThemeOption, "id" | "name" | "hint" | "category" | "ats">>;
+  photoSet?: boolean;
   previewName?: string;
   previewTitle?: string;
 }) {
@@ -118,13 +121,23 @@ export default function DesignStudioPanel({
     fontFamilies.find((font) => font === style.headingFont) ??
     (hasLegacyInter ? "Inter" : fontFamilies[0]);
   const hasLegacyBodySize = style.textSize > 12;
+  const atsThemes = themes.filter((theme) => theme.ats);
+  const standardThemes = themes.filter((theme) => !theme.ats);
 
   return (
     <section className="p-4 sm:p-5">
+      {atsThemes.length > 0 && (
+        <AtsTemplateFilters
+          themes={atsThemes}
+          selectedThemeId={themeId}
+          photoSet={photoSet ?? false}
+          onSelect={onThemeChange}
+        />
+      )}
       <div>
         <h2 className="text-base font-semibold text-ink">Resume style</h2>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {themes.map((theme) => (
+          {standardThemes.map((theme) => (
             <button
               key={theme.id}
               type="button"

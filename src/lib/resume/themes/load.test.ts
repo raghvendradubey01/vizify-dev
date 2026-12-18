@@ -6,13 +6,31 @@ describe("resume theme registry", () => {
   it("loads only the requested resume themes in dropdown order", () => {
     const themes = loadResumeThemes();
 
-    expect(themes.map(({ id, name, hint }) => [id, name, hint])).toEqual([
+    expect(themes.slice(0, 4).map(({ id, name, hint }) => [id, name, hint])).toEqual([
       ["resume-plain", "Plain", "ATS-friendly"],
       ["resume-ledger", "Ledger", undefined],
       ["resume-margin", "Margin", undefined],
       ["resume-boardroom", "Boardroom", "ATS-friendly"],
     ]);
+    expect(themes.filter(({ ats }) => ats)).toHaveLength(17);
+    expect(themes.filter(({ ats }) => ats).every(({ css }) => css.includes(".resume--ats"))).toBe(
+      true,
+    );
     expect(themes.find(({ id }) => id === DEFAULT_RESUME_THEME_ID)?.css).toContain(".resume {");
+  });
+
+  it("loads distinct role-appropriate ATS visual styles without company labels", () => {
+    const themes = loadResumeThemes();
+    const executive = themes.find(({ id }) => id === "resume-software-engineer")?.css ?? "";
+    const classic = themes.find(({ id }) => id === "resume-full-stack-developer")?.css ?? "";
+    const ruled = themes.find(({ id }) => id === "resume-finance-accounting")?.css ?? "";
+
+    expect(executive).toContain("counter-reset: ats-job");
+    expect(classic).toContain('content: "◆"');
+    expect(ruled).toContain("border-left: 3px solid #9a3e4c");
+    expect(themes.filter(({ ats }) => ats).every(({ css }) => css.includes(".resume--ats"))).toBe(
+      true,
+    );
   });
 
   it("lets Ledger use the full available page width", () => {
@@ -25,8 +43,8 @@ describe("resume theme registry", () => {
     expect(ledger?.css).toContain(".resume .r-head {\n  margin: 0;");
   });
 
-  it("uses readable body text across all resume themes", () => {
-    for (const theme of loadResumeThemes()) {
+  it("uses readable body text across existing themes", () => {
+    for (const theme of loadResumeThemes().filter(({ ats }) => !ats)) {
       expect(theme.css).toContain("font-size: 15px");
     }
   });
@@ -47,8 +65,8 @@ describe("resume theme registry", () => {
     expect(resolveResumeThemeCss(themes, null, ".custom {}")).toBe(".custom {}");
   });
 
-  it("wraps long contact details in every resume theme", () => {
-    for (const theme of loadResumeThemes()) {
+  it("wraps long contact details in existing resume themes", () => {
+    for (const theme of loadResumeThemes().filter(({ ats }) => !ats)) {
       const contactLayout = theme.css.slice(theme.css.indexOf(".resume .r-head .r-contact {"));
 
       expect(contactLayout).toContain("justify-content: space-evenly !important");

@@ -14,4 +14,14 @@ describe("SaveStatus", () => {
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(onRetry).toHaveBeenCalledOnce();
   });
+
+  it("reports a local fallback and allows cloud sync retry", () => {
+    const onRetry = vi.fn();
+
+    render(<SaveStatus state="local" retryable onRetry={onRetry} />);
+
+    expect(screen.getByRole("status")).toHaveTextContent("Saved locally · cloud save failed");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
 });
