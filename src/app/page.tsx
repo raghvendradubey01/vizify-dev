@@ -3,6 +3,30 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import LaunchPage from "@/components/LaunchPage";
 
+const siteStructuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://www.vizify.dev/#organization",
+      name: "Vizify",
+      url: "https://www.vizify.dev/",
+      logo: {
+        "@type": "ImageObject",
+        url: "https://www.vizify.dev/images/vizify-logo-mark.png",
+      },
+      sameAs: ["https://github.com/vizify-dev/vizify-dev"],
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://www.vizify.dev/#website",
+      name: "Vizify",
+      url: "https://www.vizify.dev/",
+      publisher: { "@id": "https://www.vizify.dev/#organization" },
+    },
+  ],
+};
+
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
   openGraph: { url: "https://www.vizify.dev/" },
@@ -10,9 +34,17 @@ export const metadata: Metadata = {
 
 export default function Home() {
   return (
-    <Suspense fallback={null}>
-      <HomeContent />
-    </Suspense>
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(siteStructuredData).replace(/</g, "\\u003c"),
+        }}
+      />
+      <Suspense fallback={null}>
+        <HomeContent />
+      </Suspense>
+    </>
   );
 }
 

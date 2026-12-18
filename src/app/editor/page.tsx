@@ -8,9 +8,10 @@ import { loadThemes } from "@/lib/table/themes/load";
 export const metadata: Metadata = {
   title: "Online Resume Editor",
   description:
-    "Edit your resume live with Guided Studio or CSV + CSS, switch ATS-safe themes, run readability checks, and export a print-ready PDF.",
+    "Edit resume content and design with a live preview, profession-focused starting points, customizable themes, and PDF export.",
   alternates: { canonical: "/editor" },
   openGraph: { url: "https://www.vizify.dev/editor" },
+  robots: { index: false, follow: true },
 };
 
 // searchParams are read in the Server Component so Playground never needs

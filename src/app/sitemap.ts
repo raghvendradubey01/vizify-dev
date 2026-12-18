@@ -1,40 +1,28 @@
-import type { MetadataRoute } from "next";
+﻿import type { MetadataRoute } from "next";
+import { SHORTLISTED_BLUEPRINTS } from "@/lib/resume/blueprints";
 
 const BASE_URL = "https://www.vizify.dev";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const lastModified = new Date();
-
-  return [
+  const staticPages: MetadataRoute.Sitemap = [
     {
       url: `${BASE_URL}/`,
-      lastModified,
-      changeFrequency: "weekly",
-      priority: 1,
-    },
-    {
-      url: `${BASE_URL}/templates`,
-      lastModified,
-      changeFrequency: "weekly",
-      priority: 0.9,
-    },
-    {
-      url: `${BASE_URL}/editor`,
-      lastModified,
-      changeFrequency: "weekly",
-      priority: 0.8,
     },
     {
       url: `${BASE_URL}/privacy`,
-      lastModified,
-      changeFrequency: "yearly",
-      priority: 0.3,
     },
     {
       url: `${BASE_URL}/terms`,
-      lastModified,
-      changeFrequency: "yearly",
-      priority: 0.3,
     },
   ];
+
+  const rolePages: MetadataRoute.Sitemap = [
+    ...new Set(
+      SHORTLISTED_BLUEPRINTS.map((blueprint) => blueprint.id.replace(/^role-/, "")).filter(Boolean),
+    ),
+  ].map((slug) => ({
+    url: `${BASE_URL}/templates/${slug}`,
+  }));
+
+  return [...staticPages, ...rolePages];
 }

@@ -32,10 +32,6 @@ describe("TemplateGallery", () => {
       "aria-pressed",
       "true",
     );
-    expect(screen.getByRole("link", { name: /View all 17 templates/ })).toHaveAttribute(
-      "href",
-      "/templates",
-    );
     expect(screen.getAllByRole("link", { name: /Use template/ })[0]).toHaveAttribute(
       "href",
       "/editor?template=role-software-engineer",

@@ -13,11 +13,11 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    default: "Vizify — Free ATS Resume Builder & CSV Career Studio",
+    default: "Vizify — Online Resume Builder",
     template: "%s · Vizify",
   },
   description:
-    "Minimalist resume studio with live themes, Truth-Lock honest AI job tailoring, ATS readability checks, and instant print-ready PDF export.",
+    "Create and edit a professional resume with profession-focused starting points, customizable themes, live preview, and PDF export. Start in your browser and choose whether to save locally or sign in to sync.",
   metadataBase: new URL("https://www.vizify.dev"),
   icons: {
     icon: "/images/vizify-logo-mark.png",
@@ -25,9 +25,9 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "Vizify",
-    title: "Vizify — Your career deserves more than a resume",
+    title: "Vizify — Online Resume Builder",
     description:
-      "Live themes with auto-reflow, Truth-Lock AI tailoring, ATS readability checks, and instant print-ready PDFs. Free in your browser.",
+      "Create and edit a professional resume with profession-focused starting points, customizable themes, live preview, and PDF export.",
     images: [
       {
         url: "/og-image.jpg",
@@ -35,19 +35,19 @@ export const metadata: Metadata = {
         type: "image/jpeg",
         width: 1200,
         height: 630,
-        alt: "Vizify — Minimalist AI Resume Studio & Career Platform",
+        alt: "Vizify online resume builder",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Vizify — Your career deserves more than a resume",
+    title: "Vizify — Online Resume Builder",
     description:
-      "Live themes with auto-reflow, Truth-Lock AI tailoring, ATS readability checks, and instant print-ready PDFs.",
+      "Create and edit a professional resume with profession-focused starting points, customizable themes, live preview, and PDF export.",
     images: [
       {
         url: "https://www.vizify.dev/og-image.jpg",
-        alt: "Vizify — Minimalist AI Resume Studio & Career Platform",
+        alt: "Vizify online resume builder",
       },
     ],
   },
