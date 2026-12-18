@@ -1,0 +1,47 @@
+.resume--ats {
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  line-height: 1.4;
+  color: #29252f;
+}
+
+.resume--ats header {
+  border-bottom: 2px solid #5a465f;
+  padding-bottom: 9pt;
+}
+
+.resume--ats h1 {
+  color: #302638;
+  font-size: 24pt;
+  letter-spacing: -0.02em;
+}
+
+.resume--ats header p:first-of-type {
+  color: #5a465f;
+  font-weight: 600;
+}
+
+.resume--ats .ats-contact {
+  color: #5c5861;
+  line-height: 1.5;
+}
+
+.resume--ats section {
+  margin-top: 15pt;
+}
+
+.resume--ats h2 {
+  color: #5a465f;
+  border-bottom: 1px solid #d8cbdc;
+  font-size: 12.5pt;
+  letter-spacing: 0.04em;
+  padding-bottom: 3pt;
+  text-transform: uppercase;
+}
+
+.resume--ats h3 {
+  color: #302638;
+}
+
+.resume--ats li {
+  line-height: 1.42;
+}

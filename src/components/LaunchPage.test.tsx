@@ -7,6 +7,8 @@ import LaunchPage from "./LaunchPage";
 const mocks = vi.hoisted(() => ({
   user: null as { id: string; email: string; user_metadata: Record<string, string> } | null,
   listProjects: vi.fn(),
+  createGuestProject: vi.fn(),
+  routerPush: vi.fn(),
 }));
 
 vi.mock("@/app/hooks/useUser", () => ({
@@ -17,9 +19,24 @@ vi.mock("@/lib/cloud", () => ({
   listProjects: mocks.listProjects,
 }));
 
+vi.mock("@/lib/storage", () => ({
+  createGuestProject: mocks.createGuestProject,
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: mocks.routerPush }),
+}));
+
+vi.mock("@/lib/resume", () => ({
+  buildResumeThumbnailDocument: (csv: string, css: string, layout?: string) =>
+    `<html><head><style>${css}</style></head><body data-layout="${layout ?? ""}">${csv}<script>vizify:resume-thumbnail-height</script></body></html>`,
+}));
+
 beforeEach(() => {
   mocks.user = null;
   mocks.listProjects.mockReset().mockResolvedValue([]);
+  mocks.createGuestProject.mockReset().mockReturnValue({ id: "draft-1" });
+  mocks.routerPush.mockReset();
 });
 
 describe("Launch page interactions", () => {
@@ -46,8 +63,10 @@ describe("Launch page interactions", () => {
     const primaryNav = within(screen.getByRole("navigation", { name: "Primary" }));
 
     expect(header).toHaveClass("bg-black", "text-white");
-    expect(screen.getByRole("link", { name: "Start Building Free" })).toHaveClass("bg-uber-black");
-    expect(primaryNav.getByRole("link", { name: "Product" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Start Building Free" })).toHaveClass(
+      "bg-uber-black",
+    );
+    expect(primaryNav.getByRole("link", { name: "Features" })).toHaveAttribute(
       "href",
       "#experience",
     );
@@ -60,11 +79,12 @@ describe("Launch page interactions", () => {
       "href",
       "/sign-in?next=%2Fdashboard",
     );
-    expect(primaryNav.queryByRole("link", { name: "Features" })).not.toBeInTheDocument();
-
     await user.click(screen.getByRole("button", { name: "Open navigation menu" }));
     const mobileNav = within(screen.getByRole("navigation", { name: "Mobile navigation" }));
-    expect(mobileNav.getByRole("link", { name: "Product" })).toHaveAttribute("href", "#experience");
+    expect(mobileNav.getByRole("link", { name: "Features" })).toHaveAttribute(
+      "href",
+      "#experience",
+    );
     expect(mobileNav.getByRole("link", { name: "How It Works" })).toHaveAttribute(
       "href",
       "#data-control",
@@ -76,9 +96,20 @@ describe("Launch page interactions", () => {
     );
   });
 
+  it("opens the guided resume flow from the primary landing CTA", async () => {
+    const user = userEvent.setup();
+    render(<LaunchPage />);
+
+    await user.click(screen.getByRole("button", { name: "Start Building Free" }));
+
+    expect(screen.getByRole("dialog")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Let's set up your resume" })).toBeVisible();
+  });
+
   it("keeps the landing page focused on the reference sections", () => {
     render(<LaunchPage />);
     expect(document.querySelector("#experience")).toBeInTheDocument();
+    expect(document.querySelector("#templates")).not.toBeInTheDocument();
     expect(document.querySelector("#data-control")).toBeInTheDocument();
     expect(document.querySelector("#faq")).toBeInTheDocument();
     expect(document.querySelector("#create")).not.toBeInTheDocument();
@@ -98,14 +129,10 @@ describe("Launch page interactions", () => {
     const links = workspace.getAllByRole("link");
 
     expect(footerElement).toHaveClass("bg-black");
-    expect(links.map((link) => link.textContent)).toEqual(["Resume Builder", "Design & Themes"]);
+    expect(links.map((link) => link.textContent)).toEqual(["Resume Builder"]);
     expect(workspace.getByRole("link", { name: "Resume Builder" })).toHaveAttribute(
       "href",
       "/editor",
-    );
-    expect(workspace.getByRole("link", { name: "Design & Themes" })).toHaveAttribute(
-      "href",
-      "#experience",
     );
     expect(workspace.queryByRole("link", { name: "CSV Mode" })).not.toBeInTheDocument();
     expect(
@@ -120,10 +147,9 @@ describe("Launch page interactions", () => {
 
     expect(cta).toHaveClass("bg-[#FAFAFA]", "py-12", "sm:py-16");
     expect(cta.querySelector(".vizify-cta-glow")).toBeInTheDocument();
-    expect(within(cta).getByRole("link", { name: "Create Your Resume Free" })).toHaveAttribute(
-      "href",
-      "/editor",
-    );
+    expect(
+      within(cta).getByRole("button", { name: "Create Your Resume Free" }),
+    ).toBeInTheDocument();
     expect(within(cta).queryByRole("link", { name: "Run ATS Observer" })).not.toBeInTheDocument();
   });
 
@@ -148,7 +174,7 @@ describe("Launch page interactions", () => {
     expect(
       screen.getByRole("heading", { name: "Clean structure that never breaks." }),
     ).toBeVisible();
-    expect(document.body).not.toHaveTextContent(/\bAI\b/i);
+    expect(document.body).not.toHaveTextContent(/AI Tailor|AI Resume Chat|ATS Observer/i);
     expect(screen.queryByRole("button", { name: /AI bullet rewrite/i })).not.toBeInTheDocument();
   });
 

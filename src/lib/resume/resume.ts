@@ -1,6 +1,9 @@
 import { LEGACY_SAMPLE_UIUX, SAMPLE_EXECUTIVE } from "./resume-samples";
 import { PROFESSION_PRESETS } from "./presets";
+import { ATS_THEME_DEFS } from "./ats-templates";
 
+export type ResumeTemplateCategory =
+  "engineering" | "students" | "data-ai" | "product-design" | "business-finance";
 /** `sample` is the demo data shown when this theme is picked and the editor still holds a sample. */
 export type ThemeOption = {
   id: string;
@@ -10,8 +13,14 @@ export type ThemeOption = {
   pro?: boolean;
   sample?: string;
   supportsPhoto?: boolean;
+  category?: ResumeTemplateCategory;
+  ats?: boolean;
 };
-export type ThemeDefinition = Omit<ThemeOption, "css"> & { directory: string };
+export type AtsResumeStyle = "executive" | "classic" | "ruled";
+export type ThemeDefinition = Omit<ThemeOption, "css"> &
+  ({ directory: string; cssFile?: never } | { cssFile: string; directory?: never }) & {
+    atsStyle?: AtsResumeStyle;
+  };
 
 const LEGACY_DEFAULT_BASE_CSV = `section,title,subtitle,date,details
 Name,Daniel Gallego,UX Designer,,
@@ -58,6 +67,7 @@ export const RESUME_THEME_DEFS: ThemeDefinition[] = [
     sample: SAMPLE_EXECUTIVE,
     hint: "ATS-friendly",
   },
+  ...ATS_THEME_DEFS,
 ];
 
 export const DEFAULT_RESUME_THEME_ID = "resume-plain";
@@ -82,4 +92,5 @@ export const isResumeSample = (csv: string) =>
   csv === LEGACY_SAMPLE_UIUX ||
   csv === LEGACY_DEFAULT_BASE_CSV ||
   csv === LEGACY_DEFAULT_RESUME_CSV ||
+  PROFESSION_PRESETS.some((preset) => preset.csv === csv) ||
   RESUME_THEME_DEFS.some((theme) => theme.sample === csv);

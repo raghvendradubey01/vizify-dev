@@ -1,0 +1,9 @@
+.resume--ats {
+  font-family: "Times New Roman", Georgia, serif;
+  line-height: 1.28;
+}
+
+.resume--ats h2 {
+  color: #3e4d60;
+  border-bottom: 1px solid #ccd1d9;
+}
