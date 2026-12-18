@@ -11,8 +11,62 @@ export interface ResumeInlineEdit {
   itemIndex?: number;
 }
 
+function resumeRows(csv: string): string[][] {
+  return withResumeHeader(parseCsv(csv));
+}
+
+function validatedRowIndices(rowCount: number, rowIndices: number[]): number[] {
+  const uniqueIndices = [...new Set(rowIndices)].sort((left, right) => left - right);
+  if (
+    uniqueIndices.length === 0 ||
+    uniqueIndices.some(
+      (rowIndex) => !Number.isInteger(rowIndex) || rowIndex < 1 || rowIndex >= rowCount,
+    )
+  ) {
+    throw new RangeError("The selected resume block no longer exists.");
+  }
+  return uniqueIndices;
+}
+
+export function copyResumeCsvRows(csv: string, rowIndices: number[]): string[][] {
+  const rows = resumeRows(csv);
+  return validatedRowIndices(rows.length, rowIndices).map((rowIndex) => [
+    ...(rows[rowIndex] ?? []),
+  ]);
+}
+
+export function insertResumeCsvRows(
+  csv: string,
+  copiedRows: string[][],
+  afterIndex?: number,
+): { csv: string; insertedRowIndices: number[] } {
+  const rows = resumeRows(csv);
+  if (
+    copiedRows.length === 0 ||
+    copiedRows.some((row) => row.some((value) => typeof value !== "string"))
+  ) {
+    throw new TypeError("The copied resume block is empty or invalid.");
+  }
+
+  const insertionIndex = afterIndex ?? rows.length - 1;
+  if (!Number.isInteger(insertionIndex) || insertionIndex < 0 || insertionIndex >= rows.length) {
+    throw new RangeError("The selected resume location no longer exists.");
+  }
+
+  const insertedRowIndices = copiedRows.map((_, index) => insertionIndex + index + 1);
+  rows.splice(insertionIndex + 1, 0, ...copiedRows.map((row) => [...row]));
+  return { csv: `${toCsv(rows)}\n`, insertedRowIndices };
+}
+
+export function deleteResumeCsvRows(csv: string, rowIndices: number[]): string {
+  const rows = resumeRows(csv);
+  const selectedRows = validatedRowIndices(rows.length, rowIndices);
+  selectedRows.reverse().forEach((rowIndex) => rows.splice(rowIndex, 1));
+  return `${toCsv(rows)}\n`;
+}
+
 export function updateResumeCsvField(csv: string, edit: ResumeInlineEdit): string {
-  const rows = withResumeHeader(parseCsv(csv));
+  const rows = resumeRows(csv);
   const header = rows[0]?.map((value) => value.trim().toLowerCase()) ?? [];
   const columnIndex = header.indexOf(edit.field);
 
@@ -48,4 +102,9 @@ export function updateResumeCsvField(csv: string, edit: ResumeInlineEdit): strin
   }
 
   return `${toCsv(rows)}\n`;
+}
+
+export function updateResumeCsvFields(csv: string, edits: ResumeInlineEdit[]): string {
+  if (edits.length === 0) throw new RangeError("No resume fields were changed.");
+  return edits.reduce((nextCsv, edit) => updateResumeCsvField(nextCsv, edit), csv);
 }

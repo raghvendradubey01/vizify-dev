@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import LaunchPage from "@/components/LaunchPage";
 import SignIn from "@/components/SignIn";
-import { loadGalleryThemes } from "@/lib/resume/gallery-themes";
 
 export default function Page({ searchParams }: PageProps<"/sign-in">) {
   return (
@@ -19,7 +18,7 @@ export default function Page({ searchParams }: PageProps<"/sign-in">) {
 
 async function LaunchPageContent() {
   await connection();
-  return <LaunchPage themes={loadGalleryThemes()} />;
+  return <LaunchPage />;
 }
 
 async function SignInContent({ searchParams }: Pick<PageProps<"/sign-in">, "searchParams">) {

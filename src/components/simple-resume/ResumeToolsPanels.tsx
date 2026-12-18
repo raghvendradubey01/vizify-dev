@@ -442,11 +442,13 @@ function extractKeywords(text: string) {
 export function AtsObserverPanel({
   csv,
   style,
+  aiEnabled,
   onCsvChange,
   onOpenAITailor,
 }: {
   csv: string;
   style: ResumeStyleSettings;
+  aiEnabled: boolean;
   onCsvChange: (csv: string) => void;
   onOpenAITailor: () => void;
 }) {
@@ -666,23 +668,25 @@ export function AtsObserverPanel({
               </div>
             )}
           </div>
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#f6f6f6] p-4">
-            <div>
-              <p className="text-sm font-semibold text-ink">
-                Want to strengthen bullets for this role?
-              </p>
-              <p className="mt-1 text-xs leading-5 text-ink3">
-                Open AI Tailor to review possible rewrites against the posting.
-              </p>
+          {aiEnabled && (
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#f6f6f6] p-4">
+              <div>
+                <p className="text-sm font-semibold text-ink">
+                  Want to strengthen bullets for this role?
+                </p>
+                <p className="mt-1 text-xs leading-5 text-ink3">
+                  Open AI Tailor to review possible rewrites against the posting.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenAITailor}
+                className="rounded-lg bg-[#276ef1] px-3 py-2 text-xs font-semibold text-white hover:bg-[#1d5ad1]"
+              >
+                Open AI Tailor
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={onOpenAITailor}
-              className="rounded-lg bg-[#276ef1] px-3 py-2 text-xs font-semibold text-white hover:bg-[#1d5ad1]"
-            >
-              Open AI Tailor
-            </button>
-          </div>
+          )}
           <p className="mt-3 text-xs leading-5 text-ink3">
             This score is a local guide, not a guarantee of how any applicant tracking system will
             evaluate your resume.

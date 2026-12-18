@@ -48,10 +48,18 @@ import { fileToPhoto } from "@/lib/resume/photo";
 import { buildDocument } from "@/lib/table/preview";
 import { buildResumeDocument, buildResumePreviewDocument, resumeToHtml } from "@/lib/resume";
 import { parseCsv } from "@/lib/csv-parser";
-import { updateResumeCsvField, type ResumeInlineEditField } from "@/lib/resume/inline-edit";
+import {
+  copyResumeCsvRows,
+  deleteResumeCsvRows,
+  insertResumeCsvRows,
+  updateResumeCsvFields,
+  type ResumeInlineEdit,
+  type ResumeInlineEditField,
+} from "@/lib/resume/inline-edit";
 import { importCandidateResumes } from "@/lib/resume/import-csv";
 import { checkAts } from "@/lib/resume/ats-check";
 import { blueprintToCsv, getBlueprintById, getBlueprintThemeId } from "@/lib/resume/blueprints";
+import { loadGuestResumeProject } from "@/lib/resume/guest-project-recovery";
 import {
   parseResume,
   ResumeCsvError,
@@ -63,7 +71,11 @@ import {
   type NormalizedResumeStyleSettings,
   type ResumeStyleSettings,
 } from "@/lib/resume/form";
-import { PROFESSION_PRESETS, type ProfessionTemplateStyle } from "@/lib/resume/presets";
+import {
+  getProfessionResumeStyle,
+  PROFESSION_PRESETS,
+  PROFESSION_STYLE_SETTINGS,
+} from "@/lib/resume/presets";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -76,12 +88,15 @@ import {
 import { DEFAULT_ID_CARD_CSV, ID_CARD_THEMES, buildIdCardDocument } from "@/lib/cards";
 import {
   clearLocal,
+  clearCloudSaveFallback,
   createGuestProject,
+  getCloudSaveFallback,
   getActiveGuestProjectId,
   getGuestProject,
   listGuestProjects,
   persistGuestModeSession,
   persist,
+  persistProjectLocally,
   persistResumeMode,
   persistResumeStyle,
   restore,
@@ -89,6 +104,7 @@ import {
   restoreResumeMode,
   restoreResumeStyle,
   saveGuestProject,
+  saveCloudSaveFallback,
   savePhoto,
   saveSidebar,
   VIEWS,
@@ -173,34 +189,12 @@ const RESPONSIVE_RESUME_PREVIEW_CSS = `
   }
 }
 `;
-const PROFESSION_STYLE_SETTINGS = {
-  minimal: {
-    typography: "minimal",
-    headingFont: "DM Sans",
-    bodyFont: "DM Sans",
-  },
-  editorial: {
-    typography: "editorial-pair",
-    headingFont: "Fraunces",
-    bodyFont: "Source Sans 3",
-  },
-  modern: {
-    typography: "modern-sans",
-    headingFont: "Plus Jakarta Sans",
-    bodyFont: "Plus Jakarta Sans",
-  },
-} satisfies Record<
-  ProfessionTemplateStyle,
-  Pick<NormalizedResumeStyleSettings, "typography" | "headingFont" | "bodyFont">
->;
-
 type ConflictSave = {
   view: View;
   csv: string;
   css: string;
   themeId: string | null;
   photo: string;
-  expectedUpdatedAt: string;
 };
 
 type ResumeBuilderSection =
@@ -209,8 +203,19 @@ type ResumeBuilderSection =
 const RESUME_INLINE_EDIT_FIELDS = ["section", "title", "subtitle", "date", "details"] as const;
 
 function isResumeInlineEditField(value: unknown): value is ResumeInlineEditField {
+  return typeof value === "string" && RESUME_INLINE_EDIT_FIELDS.some((field) => field === value);
+}
+
+function isResumeInlineEdit(value: unknown): value is ResumeInlineEdit {
+  if (typeof value !== "object" || value === null) return false;
+  const edit = value as Record<string, unknown>;
   return (
-    typeof value === "string" && RESUME_INLINE_EDIT_FIELDS.includes(value as ResumeInlineEditField)
+    isResumeInlineEditField(edit.field) &&
+    typeof edit.rowIndex === "number" &&
+    Number.isInteger(edit.rowIndex) &&
+    typeof edit.value === "string" &&
+    (edit.itemIndex === undefined ||
+      (typeof edit.itemIndex === "number" && Number.isInteger(edit.itemIndex)))
   );
 }
 
@@ -496,8 +501,9 @@ export default function Playground({
   useLayoutEffect(() => {
     if (!initialGuestProjectId) return;
 
-    const guestProject = getGuestProject(initialGuestProjectId);
-    if (guestProject) {
+    const guestResume = loadGuestResumeProject(initialGuestProjectId);
+    if (guestResume) {
+      const { project: guestProject } = guestResume;
       const projectCss =
         resolveResumeThemeCss(resumeThemes, guestProject.themeId, guestProject.css) ??
         guestProject.css;
@@ -511,6 +517,9 @@ export default function Playground({
       viewRef.current = "resume";
       setProjectName(guestProject.name);
       setNameDraft(guestProject.name);
+      setResumeMode(restoreResumeMode(guestProject.id));
+      setResumeStyle(guestResume.style);
+      if (guestResume.recoveryError) setResumeModeError(guestResume.recoveryError);
       photoRef.current = guestProject.photo;
       setPhoto(guestProject.photo);
       setStatus("saved");
@@ -541,6 +550,12 @@ export default function Playground({
   const dataRef = useRef(data);
   const photoRef = useRef(photo);
   const viewRef = useRef(view);
+  const resumeClipboardRef = useRef<string[][]>([]);
+  const resumeHistoryRef = useRef<{ past: string[]; future: string[] }>({
+    past: [],
+    future: [],
+  });
+  const applyingResumeHistoryRef = useRef(false);
   const themeIdRef = useRef<string | null>(initialProject?.themeId ?? null);
   const projectNameRef = useRef(projectName);
   const nameDraftRef = useRef(nameDraft);
@@ -572,7 +587,7 @@ export default function Playground({
     [],
   );
   useEffect(() => {
-    if (!["saving", "failed", "offline", "conflict"].includes(status)) return;
+    if (!["saving", "local", "failed", "offline", "conflict"].includes(status)) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
@@ -587,6 +602,8 @@ export default function Playground({
   const activeCandidateIndex =
     candidates && candidates.length > 0 ? Math.min(candidateIndex, candidates.length - 1) : 0;
   const resumeCsv = candidates?.[activeCandidateIndex]?.csv ?? csv;
+  const inlineResumeCsvRef = useRef(resumeCsv);
+  inlineResumeCsvRef.current = resumeCsv;
   const parsedResume = useMemo(() => {
     if (view !== "resume") return null;
     try {
@@ -663,8 +680,8 @@ export default function Playground({
     if (requestedProjectId) return;
 
     if (requestedGuestProjectId) {
-      const guestProject = getGuestProject(requestedGuestProjectId);
-      if (!guestProject) {
+      const guestResume = loadGuestResumeProject(requestedGuestProjectId);
+      if (!guestResume) {
         const timer = window.setTimeout(() => {
           setProjectLoadError("This guest project is not available in this browser.");
           setLoaded(true);
@@ -672,6 +689,7 @@ export default function Playground({
         return () => window.clearTimeout(timer);
       }
 
+      const { project: guestProject } = guestResume;
       const projectCss =
         resolveResumeThemeCss(resumeThemes, guestProject.themeId, guestProject.css) ??
         guestProject.css;
@@ -686,7 +704,8 @@ export default function Playground({
       setProjectName(guestProject.name);
       setNameDraft(guestProject.name);
       setResumeMode(restoreResumeMode(guestProject.id));
-      setResumeStyle(restoreResumeStyle(guestProject.id));
+      setResumeStyle(guestResume.style);
+      if (guestResume.recoveryError) setResumeModeError(guestResume.recoveryError);
       setPhoto(guestProject.photo);
       photoRef.current = guestProject.photo;
       setStatus("saved");
@@ -988,35 +1007,73 @@ export default function Playground({
   const applyRemoteProject = useCallback(
     (project: CloudProject) => {
       const viewKey = project.view;
-      dirty.current[viewKey] = false;
+      const savedFallback = getCloudSaveFallback(project.id);
+      const pendingFallback = savedFallback?.view === viewKey ? savedFallback : null;
+      const remoteCsv = project.csv ?? dataRef.current[viewKey].csv;
+      const remoteCss = project.css ?? dataRef.current[viewKey].css;
+      const remotePhoto = project.photo ?? "";
+      const fallbackMatchesRemote =
+        pendingFallback?.csv === remoteCsv &&
+        pendingFallback.css === remoteCss &&
+        pendingFallback.themeId === project.themeId &&
+        pendingFallback.photo === remotePhoto;
+      const shouldRestoreFallback = Boolean(pendingFallback && !fallbackMatchesRemote);
+      const canRetryFallback = Boolean(
+        shouldRestoreFallback &&
+        project.updatedAt &&
+        pendingFallback?.baseUpdatedAt === project.updatedAt,
+      );
+
+      if (savedFallback && !shouldRestoreFallback) clearCloudSaveFallback(project.id);
+      dirty.current[viewKey] = canRetryFallback;
       if (project.updatedAt) updatedAts.current[viewKey] = project.updatedAt;
       etags.current[viewKey] = project.etag ?? null;
       setData((d) => {
         const next = {
           ...d,
           [viewKey]: {
-            csv: project.csv ?? d[viewKey].csv,
+            csv: shouldRestoreFallback ? pendingFallback!.csv : remoteCsv,
             css:
               viewKey === "resume"
                 ? resolveResumeThemeCss(
                     resumeThemes,
-                    project.themeId,
-                    project.css ?? d[viewKey].css,
+                    shouldRestoreFallback ? pendingFallback!.themeId : project.themeId,
+                    shouldRestoreFallback ? pendingFallback!.css : remoteCss,
                   )
-                : (project.css ?? d[viewKey].css),
+                : shouldRestoreFallback
+                  ? pendingFallback!.css
+                  : remoteCss,
           },
         };
         dataRef.current = next;
         return next;
       });
       if (viewKey === "resume") {
-        photoDirty.current = false;
-        photoRef.current = project.photo ?? "";
-        setPhoto(project.photo ?? "");
+        const nextPhoto = shouldRestoreFallback ? pendingFallback!.photo : remotePhoto;
+        photoDirty.current = canRetryFallback && nextPhoto !== remotePhoto;
+        photoRef.current = nextPhoto;
+        setPhoto(nextPhoto);
+      }
+
+      if (shouldRestoreFallback && pendingFallback) {
+        if (viewRef.current === viewKey) themeIdRef.current = pendingFallback.themeId;
+        if (canRetryFallback) {
+          setStatus("local");
+          setRetryableFailure(true);
+        } else {
+          conflictSaveRef.current = pendingFallback;
+          setRetryableFailure(false);
+          setStatus("conflict");
+          setConflictOpen(true);
+        }
       }
     },
     [resumeThemes],
   );
+
+  useLayoutEffect(() => {
+    if (initialProject) applyRemoteProject(initialProject);
+  }, [applyRemoteProject, initialProject]);
 
   function scheduleSaveRetry() {
     if (!navigator.onLine) return;
@@ -1058,57 +1115,59 @@ export default function Playground({
         let id = projectIds.current[viewToSave];
         let updatedAt = updatedAts.current[viewToSave];
         const isNewProject = !id;
-        if (!id) {
-          const created = await saveProject(
-            undefined,
-            viewToSave,
-            csvToSave,
-            cssToSave,
-            themeIdToSave,
-          );
-          id = created.id;
-          projectIds.current[viewToSave] = id;
-          updatedAt = created.updatedAt;
-          if (updatedAt) updatedAts.current[viewToSave] = updatedAt;
-        }
-
-        if (!updatedAt) {
-          throw new Error("The project version is unavailable. Reload and try again.");
-        }
         const photoToPersist =
           viewToSave === "resume" && (photoDirty.current || (isNewProject && photoToSave !== ""))
             ? photoToSave
             : undefined;
 
         let saved: CloudProject;
-        try {
+        if (!id) {
           saved = await saveProject(
-            id,
+            undefined,
             viewToSave,
             csvToSave,
             cssToSave,
             themeIdToSave,
-            updatedAt,
+            undefined,
             photoToPersist,
           );
-        } catch (error) {
-          if (error instanceof ProjectConflictError && error.updatedAt) {
-            conflictSaveRef.current = {
-              view: viewToSave,
-              csv: csvToSave,
-              css: cssToSave,
-              themeId: themeIdToSave,
-              photo: photoToPersist ?? photoToSave,
-              expectedUpdatedAt: error.updatedAt,
-            };
-            setStatus("conflict");
-            setConflictOpen(true);
-            throw new Error("The resume changed elsewhere.");
+          id = saved.id;
+          projectIds.current[viewToSave] = id;
+          updatedAt = saved.updatedAt;
+          if (updatedAt) updatedAts.current[viewToSave] = updatedAt;
+        } else {
+          if (!updatedAt) {
+            throw new Error("The project version is unavailable. Reload and try again.");
           }
-          throw error;
+          try {
+            saved = await saveProject(
+              id,
+              viewToSave,
+              csvToSave,
+              cssToSave,
+              themeIdToSave,
+              updatedAt,
+              photoToPersist,
+            );
+          } catch (error) {
+            if (error instanceof ProjectConflictError) {
+              conflictSaveRef.current = {
+                view: viewToSave,
+                csv: csvToSave,
+                css: cssToSave,
+                themeId: themeIdToSave,
+                photo: photoToPersist ?? photoToSave,
+              };
+              setStatus("conflict");
+              setConflictOpen(true);
+              throw new Error("The resume changed elsewhere.");
+            }
+            throw error;
+          }
         }
 
-        if (saved.updatedAt) updatedAts.current[viewToSave] = saved.updatedAt;
+        if (!saved.updatedAt) throw new Error("The project version is unavailable.");
+        updatedAts.current[viewToSave] = saved.updatedAt;
         if (saved.etag !== undefined) etags.current[viewToSave] = saved.etag;
         const unchanged = (revisions.current[viewToSave] ?? 0) === revision;
         dirty.current[viewToSave] = !unchanged;
@@ -1116,6 +1175,22 @@ export default function Playground({
           photoDirty.current = false;
         }
         conflictSaveRef.current = null;
+        if (id) {
+          if (unchanged) {
+            clearCloudSaveFallback(id);
+          } else {
+            const latest = dataRef.current[viewToSave];
+            saveCloudSaveFallback({
+              projectId: id,
+              view: viewToSave,
+              csv: latest.csv,
+              css: latest.css,
+              themeId: viewRef.current === viewToSave ? themeIdRef.current : themeIdToSave,
+              photo: photoRef.current,
+              baseUpdatedAt: saved.updatedAt,
+            });
+          }
+        }
         retryAttemptRef.current = 0;
         retryTimersRef.current.forEach((timer) => window.clearTimeout(timer));
         retryTimersRef.current = [];
@@ -1123,22 +1198,42 @@ export default function Playground({
         setStatus(unchanged ? "saved" : "idle");
         return true;
       } catch (error) {
-        persist(viewToSave, csvToSave, cssToSave);
-        if (viewToSave === "resume") savePhoto(photoToSave);
-        console.error("Resume save failed", error);
+        const projectId = projectIds.current[viewToSave];
+        const locallySaved = projectId
+          ? saveCloudSaveFallback({
+              projectId,
+              view: viewToSave,
+              csv: csvToSave,
+              css: cssToSave,
+              themeId: themeIdToSave,
+              photo: photoToSave,
+              baseUpdatedAt: updatedAts.current[viewToSave] ?? null,
+            })
+          : persistProjectLocally(
+              viewToSave,
+              csvToSave,
+              cssToSave,
+              themeIdToSave ?? "",
+              photoToSave,
+            );
+        console.error("Project save failed", error);
 
         if (conflictSaveRef.current || error instanceof ProjectConflictError) {
           setRetryableFailure(false);
           setStatus("conflict");
+        } else if (!locallySaved) {
+          setStatus("failed");
+          setRetryableFailure(isRetryableSaveFailure(error));
+          if (isRetryableSaveFailure(error)) scheduleSaveRetry();
         } else if (!navigator.onLine) {
           setRetryableFailure(false);
           setStatus("offline");
         } else if (isRetryableSaveFailure(error)) {
-          setStatus("failed");
+          setStatus("local");
           setRetryableFailure(true);
           scheduleSaveRetry();
         } else {
-          setStatus("failed");
+          setStatus("local");
           setRetryableFailure(false);
         }
         return false;
@@ -1215,6 +1310,11 @@ export default function Playground({
   }
 
   async function flushPendingSave(): Promise<boolean> {
+    if (conflictSaveRef.current || conflictNameRef.current) {
+      setConflictOpen(true);
+      return false;
+    }
+
     const activeSave = savePromise.current;
     if (activeSave && !(await activeSave)) return false;
     if (nameDraft.trim() !== projectName && !(await saveProjectName())) return false;
@@ -1276,8 +1376,13 @@ export default function Playground({
                 updatedAt: new Date().toISOString(),
               })
             : false
-          : persist(currentView, current.csv, current.css, themeIdRef.current ?? "") &&
-            (currentView !== "resume" || savePhoto(photoRef.current));
+          : persistProjectLocally(
+              currentView,
+              current.csv,
+              current.css,
+              themeIdRef.current ?? "",
+              photoRef.current,
+            );
       if (!saved) {
         setRetryableFailure(true);
         setStatus("failed");
@@ -1314,6 +1419,38 @@ export default function Playground({
     return () => clearTimeout(timeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, cloudReady, view, csv, css, photo, themeId]);
+
+  useEffect(() => {
+    if (!userId) return;
+
+    function retryPendingSave() {
+      if (
+        !navigator.onLine ||
+        !userIdRef.current ||
+        conflictSaveRef.current ||
+        conflictNameRef.current
+      ) {
+        return;
+      }
+
+      const currentView = viewRef.current;
+      const hasPendingSave =
+        dirty.current[currentView] || nameDraftRef.current.trim() !== projectNameRef.current;
+      if (hasPendingSave) void flushPendingSaveRef.current();
+    }
+
+    function onOnline() {
+      const pendingSave = savePromise.current ?? nameSavePromise.current;
+      if (pendingSave) {
+        void pendingSave.then(retryPendingSave, retryPendingSave);
+      } else {
+        retryPendingSave();
+      }
+    }
+
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [userId]);
 
   // Pull S3 changes when the tab regains focus and every 30 s (skipped while there are unsaved edits).
   useEffect(() => {
@@ -1389,6 +1526,9 @@ export default function Playground({
 
   function update(field: "csv" | "css", value: string) {
     if (!loaded || (requestedProjectId && !cloudReady)) return;
+    if (field === "csv" && view === "resume" && !applyingResumeHistoryRef.current) {
+      resumeHistoryRef.current = { past: [], future: [] };
+    }
     dirty.current[view] = true;
     revisions.current[view] = (revisions.current[view] ?? 0) + 1;
     setStatus("idle");
@@ -1406,8 +1546,6 @@ export default function Playground({
   const onCssChange = setCss;
   const setCsvRef = useRef(setCsv);
   setCsvRef.current = setCsv;
-  const inlineResumeCsvRef = useRef(resumeCsv);
-  inlineResumeCsvRef.current = resumeCsv;
 
   const updateResumeStyle = useCallback(
     (style: ResumeStyleSettings) => {
@@ -1430,11 +1568,7 @@ export default function Playground({
 
     setCandidateIndex(0);
     onCsvChange(preset.csv);
-    updateResumeStyle({
-      ...resumeStyle,
-      accent: preset.accentColor,
-      ...PROFESSION_STYLE_SETTINGS[preset.defaultStyle],
-    });
+    updateResumeStyle(getProfessionResumeStyle(preset, resumeStyle));
     return true;
   }
 
@@ -1569,11 +1703,7 @@ export default function Playground({
     viewRef.current = "resume";
     setView("resume");
     setStatus("idle");
-    updateResumeStyle({
-      ...resumeStyle,
-      accent: preset.accentColor,
-      ...PROFESSION_STYLE_SETTINGS[preset.defaultStyle],
-    });
+    updateResumeStyle(getProfessionResumeStyle(preset, resumeStyle));
     router.replace("/editor", { scroll: false });
   }, [
     cloudReady,
@@ -1855,9 +1985,194 @@ export default function Playground({
     };
     const observer = new ResizeObserver(updateWidth);
     observer.observe(viewport);
+    window.addEventListener("resize", updateWidth);
     updateWidth();
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", updateWidth);
+    };
   }, [simpleMobilePreview, simpleResumeMode, templatePending]);
+
+  useLayoutEffect(() => {
+    if (!simpleResumeMode) return;
+
+    function setResumeCsvFromHistory(value: string) {
+      applyingResumeHistoryRef.current = true;
+      try {
+        setCsvRef.current(value);
+      } finally {
+        applyingResumeHistoryRef.current = false;
+      }
+    }
+
+    function applyResumeCsv(nextCsv: string) {
+      const currentCsv = dataRef.current.resume.csv;
+      if (currentCsv === nextCsv) return;
+      const history = resumeHistoryRef.current;
+      history.past.push(currentCsv);
+      if (history.past.length > 50) history.past.shift();
+      history.future = [];
+      setResumeCsvFromHistory(nextCsv);
+    }
+
+    function isIntegerArray(value: unknown): value is number[] {
+      return (
+        Array.isArray(value) &&
+        value.every(
+          (rowIndex: unknown) => typeof rowIndex === "number" && Number.isInteger(rowIndex),
+        )
+      );
+    }
+
+    function handleInlineResumeEdit(event: MessageEvent) {
+      const requestId = event.data?.requestId;
+      if (
+        event.source !== previewFrameRef.current?.contentWindow ||
+        event.data?.type !== "vizify:resume-inline-edit" ||
+        typeof requestId !== "string"
+      ) {
+        return;
+      }
+
+      const respond = (ok: boolean, error?: string) => {
+        previewFrameRef.current?.contentWindow?.postMessage(
+          {
+            type: "vizify:resume-inline-edit-result",
+            requestId,
+            ok,
+            ...(error ? { error } : {}),
+          },
+          "*",
+        );
+      };
+
+      try {
+        const currentCsv = dataRef.current.resume.csv;
+        if (inlineResumeCsvRef.current !== currentCsv) {
+          throw new Error("Inline editing is unavailable for a multi-resume import.");
+        }
+        const updatesValue: unknown = event.data.updates;
+        if (!Array.isArray(updatesValue)) {
+          throw new Error("This resume field could not be edited.");
+        }
+        const updates = updatesValue.filter(isResumeInlineEdit);
+        if (updates.length === 0 || updates.length !== updatesValue.length) {
+          throw new Error("This resume field could not be edited.");
+        }
+
+        const nextCsv = updateResumeCsvFields(currentCsv, updates);
+        applyResumeCsv(nextCsv);
+        setInlineEditError("");
+        respond(true);
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "The resume edit could not be saved.";
+        setInlineEditError(message);
+        respond(false, message);
+      }
+    }
+
+    function handleResumeBlockCommand(event: MessageEvent) {
+      const requestId = event.data?.requestId;
+      const actionValue: unknown = event.data?.action;
+      const actions = new Set(["copy", "paste", "duplicate", "delete", "undo", "redo"]);
+      if (
+        event.source !== previewFrameRef.current?.contentWindow ||
+        event.data?.type !== "vizify:resume-block-command" ||
+        typeof requestId !== "string" ||
+        typeof actionValue !== "string" ||
+        !actions.has(actionValue)
+      ) {
+        return;
+      }
+      const action = actionValue;
+
+      const respond = (ok: boolean, error?: string, insertedRowIndices?: number[]) => {
+        previewFrameRef.current?.contentWindow?.postMessage(
+          {
+            type: "vizify:resume-block-command-result",
+            requestId,
+            ok,
+            ...(error ? { error } : {}),
+            ...(insertedRowIndices ? { insertedRowIndices } : {}),
+          },
+          "*",
+        );
+      };
+
+      try {
+        const currentCsv = dataRef.current.resume.csv;
+        if (inlineResumeCsvRef.current !== currentCsv) {
+          throw new Error("Block commands are unavailable for a multi-resume import.");
+        }
+        const rowIndicesValue: unknown = event.data.rowIndices;
+        if (!isIntegerArray(rowIndicesValue)) {
+          throw new Error("The selected resume block could not be found.");
+        }
+        const rowIndices = rowIndicesValue;
+        if (action === "copy") {
+          resumeClipboardRef.current = copyResumeCsvRows(currentCsv, rowIndices);
+        } else if (action === "duplicate" || action === "paste") {
+          const copiedRows =
+            action === "duplicate"
+              ? copyResumeCsvRows(currentCsv, rowIndices)
+              : resumeClipboardRef.current;
+          const afterIndex =
+            action === "paste" && typeof event.data.afterIndex === "number"
+              ? event.data.afterIndex
+              : action === "duplicate"
+                ? Math.max(...rowIndices)
+                : undefined;
+          const result = insertResumeCsvRows(currentCsv, copiedRows, afterIndex);
+          applyResumeCsv(result.csv);
+          setInlineEditError("");
+          respond(true, undefined, result.insertedRowIndices);
+          return;
+        } else if (action === "delete") {
+          applyResumeCsv(deleteResumeCsvRows(currentCsv, rowIndices));
+        } else if (action === "undo") {
+          const previousCsv = resumeHistoryRef.current.past.pop();
+          if (!previousCsv) throw new Error("There is no resume edit to undo.");
+          resumeHistoryRef.current.future.push(currentCsv);
+          setResumeCsvFromHistory(previousCsv);
+        } else {
+          const nextCsv = resumeHistoryRef.current.future.pop();
+          if (!nextCsv) throw new Error("There is no resume edit to redo.");
+          resumeHistoryRef.current.past.push(currentCsv);
+          setResumeCsvFromHistory(nextCsv);
+        }
+        setInlineEditError("");
+        respond(true);
+      } catch (error) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : "The resume block command could not be completed.";
+        setInlineEditError(message);
+        respond(false, message);
+      }
+    }
+
+    function handleInlineResumeEditError(event: MessageEvent) {
+      if (
+        event.source !== previewFrameRef.current?.contentWindow ||
+        event.data?.type !== "vizify:resume-inline-edit-error" ||
+        typeof event.data.message !== "string"
+      ) {
+        return;
+      }
+      setInlineEditError(event.data.message);
+    }
+
+    window.addEventListener("message", handleInlineResumeEdit);
+    window.addEventListener("message", handleResumeBlockCommand);
+    window.addEventListener("message", handleInlineResumeEditError);
+    return () => {
+      window.removeEventListener("message", handleInlineResumeEdit);
+      window.removeEventListener("message", handleResumeBlockCommand);
+      window.removeEventListener("message", handleInlineResumeEditError);
+    };
+  }, [simpleResumeMode]);
 
   useLayoutEffect(() => {
     if (!simpleResumeMode) return;
@@ -1921,67 +2236,6 @@ export default function Playground({
   }, [simplePreviewUpdate, simpleResumeMode]);
 
   useLayoutEffect(() => {
-    if (!simpleResumeMode) return;
-
-    function handleInlineResumeEdit(event: MessageEvent) {
-      const requestId = event.data?.requestId;
-      if (
-        event.source !== previewFrameRef.current?.contentWindow ||
-        event.data?.type !== "vizify:resume-inline-edit" ||
-        typeof requestId !== "string"
-      ) {
-        return;
-      }
-
-      const respond = (ok: boolean, error?: string) => {
-        previewFrameRef.current?.contentWindow?.postMessage(
-          {
-            type: "vizify:resume-inline-edit-result",
-            requestId,
-            ok,
-            ...(error ? { error } : {}),
-          },
-          "*",
-        );
-      };
-
-      try {
-        const currentCsv = dataRef.current.resume.csv;
-        if (inlineResumeCsvRef.current !== currentCsv) {
-          throw new Error("Inline editing is unavailable for a multi-resume import.");
-        }
-        if (
-          !isResumeInlineEditField(event.data.field) ||
-          typeof event.data.rowIndex !== "number" ||
-          !Number.isInteger(event.data.rowIndex) ||
-          typeof event.data.value !== "string" ||
-          (event.data.itemIndex !== undefined && typeof event.data.itemIndex !== "number")
-        ) {
-          throw new Error("This resume field could not be edited.");
-        }
-
-        const nextCsv = updateResumeCsvField(currentCsv, {
-          rowIndex: event.data.rowIndex,
-          field: event.data.field,
-          value: event.data.value,
-          ...(event.data.itemIndex === undefined ? {} : { itemIndex: event.data.itemIndex }),
-        });
-        setCsvRef.current(nextCsv);
-        setInlineEditError("");
-        respond(true);
-      } catch (error) {
-        const message =
-          error instanceof Error ? error.message : "The resume edit could not be saved.";
-        setInlineEditError(message);
-        respond(false, message);
-      }
-    }
-
-    window.addEventListener("message", handleInlineResumeEdit);
-    return () => window.removeEventListener("message", handleInlineResumeEdit);
-  }, [simpleResumeMode]);
-
-  useLayoutEffect(() => {
     if (simpleResumeMode) {
       previewFrameRef.current?.contentWindow?.postMessage(
         {
@@ -2037,7 +2291,7 @@ export default function Playground({
       setStatus(saved ? "saved" : "failed");
       return;
     }
-    const saved = persist(view, csv, css, themeId ?? "") && (view !== "resume" || savePhoto(photo));
+    const saved = persistProjectLocally(view, csv, css, themeId ?? "", photo);
     setRetryableFailure(!saved);
     setStatus(saved ? "saved" : "failed");
   }
@@ -2103,19 +2357,58 @@ export default function Playground({
       if (conflict) {
         const id = projectIds.current[conflict.view];
         if (!id) throw new Error("The project is unavailable.");
+        const latest = await getProject(id);
+        if (!latest.updatedAt) throw new Error("The latest project version is unavailable.");
         const saved = await saveProject(
           id,
           conflict.view,
           conflict.csv,
           conflict.css,
           conflict.themeId,
-          conflict.expectedUpdatedAt,
+          latest.updatedAt,
           conflict.photo,
           true,
         );
-        if (saved.updatedAt) updatedAts.current[conflict.view] = saved.updatedAt;
+        if (!saved.updatedAt) throw new Error("The saved project version is unavailable.");
+        const current = dataRef.current[conflict.view];
+        const unchanged =
+          viewRef.current === conflict.view &&
+          current.csv === conflict.csv &&
+          current.css === conflict.css &&
+          themeIdRef.current === conflict.themeId &&
+          photoRef.current === conflict.photo;
+        updatedAts.current[conflict.view] = saved.updatedAt;
+        if (saved.etag !== undefined) etags.current[conflict.view] = saved.etag;
+        dirty.current[conflict.view] = !unchanged;
+        if (unchanged) photoDirty.current = false;
         conflictSaveRef.current = null;
-        setStatus("saved");
+        if (unchanged) {
+          clearCloudSaveFallback(id);
+        } else if (viewRef.current === conflict.view) {
+          saveCloudSaveFallback({
+            projectId: id,
+            view: conflict.view,
+            csv: current.csv,
+            css: current.css,
+            themeId: themeIdRef.current,
+            photo: photoRef.current,
+            baseUpdatedAt: saved.updatedAt,
+          });
+        }
+        setRetryableFailure(false);
+        retryAttemptRef.current = 0;
+        retryTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+        retryTimersRef.current = [];
+        setStatus(unchanged ? "saved" : "idle");
+        if (!unchanged && viewRef.current === conflict.view) {
+          void cloudSave(
+            conflict.view,
+            current.csv,
+            current.css,
+            themeIdRef.current,
+            photoRef.current,
+          );
+        }
       } else if (conflictName) {
         const id = requestedProjectId ?? projectIds.current[view];
         if (!id) throw new Error("The project is unavailable.");
@@ -2124,12 +2417,24 @@ export default function Playground({
         const updated = await renameProject(id, conflictName, latest.updatedAt);
         setProjectName(updated.name);
         setNameDraft(updated.name);
-        if (updated.updatedAt) updatedAts.current[view] = updated.updatedAt;
+        if (!updated.updatedAt) throw new Error("The renamed project version is unavailable.");
+        updatedAts.current[view] = updated.updatedAt;
         conflictNameRef.current = null;
-        setStatus("saved");
+        setRetryableFailure(false);
+        setStatus(dirty.current[view] ? "idle" : "saved");
+        if (dirty.current[view]) {
+          const current = dataRef.current[view];
+          void cloudSave(view, current.csv, current.css, themeIdRef.current, photoRef.current);
+        }
       }
     } catch (error) {
       console.error("Resume conflict resolution failed", error);
+      if (error instanceof ProjectConflictError) {
+        setRetryableFailure(false);
+        setStatus("conflict");
+        setConflictOpen(true);
+        return;
+      }
       const retryable = isRetryableSaveFailure(error);
       setRetryableFailure(retryable);
       setStatus("failed");
@@ -2143,6 +2448,7 @@ export default function Playground({
     if (!id) return;
     try {
       const latest = await getProject(id);
+      clearCloudSaveFallback(id);
       applyRemoteProject(latest);
       setProjectName(latest.name);
       setNameDraft(latest.name);
@@ -2199,7 +2505,7 @@ export default function Playground({
       inert={!loaded || projectPending || !guestSession.resolved}
       className={
         simpleResumeMode
-          ? "flex min-h-dvh flex-col overflow-x-clip bg-[#f6f6f6]"
+          ? "flex h-dvh min-h-0 flex-col overflow-hidden bg-[#f6f6f6]"
           : "flex h-dvh flex-col overflow-hidden bg-[#f6f6f6]"
       }
     >
@@ -2224,20 +2530,15 @@ export default function Playground({
               >
                 {[
                   { id: "content" as const, label: "Edit", enabled: true },
-                  {
-                    id: "ats" as const,
-                    label: `ATS${atsWarnings.length ? ` · ${atsWarnings.length} ${atsWarnings.length === 1 ? "fix" : "fixes"}` : ""}`,
-                    enabled: ATS_OBSERVER_ENABLED,
-                  },
-                  { id: "ai" as const, label: "Job Match", enabled: AI_TAILOR_ENABLED },
                   { id: "design" as const, label: "Design", enabled: true },
                 ].map(({ id, label, enabled }) => {
+                  const designSelected = builderSection === "design" || builderSection === "layout";
                   const selected =
                     enabled &&
                     (id === "content"
                       ? !["ats", "ai", "design", "layout"].includes(builderSection)
                       : id === "design"
-                        ? builderSection === "design" || builderSection === "layout"
+                        ? designSelected
                         : builderSection === id);
                   return (
                     <button
@@ -2245,18 +2546,14 @@ export default function Playground({
                       type="button"
                       id={`resume-builder-tab-${id}`}
                       disabled={!enabled}
-                      title={
-                        enabled
-                          ? undefined
-                          : id === "ats"
-                            ? "ATS tools are disabled"
-                            : "Job Match is disabled"
-                      }
                       aria-pressed={selected}
                       onClick={() => {
                         if (!enabled) return;
                         if (id === "content") {
                           setBuilderSection("content");
+                          setSimpleQuickFormOpen(false);
+                          setSimpleMobilePreview(true);
+                        } else if (designSelected && simpleQuickFormOpen) {
                           setSimpleQuickFormOpen(false);
                           setSimpleMobilePreview(true);
                         } else {
@@ -2268,15 +2565,38 @@ export default function Playground({
                           ? "bg-black text-white"
                           : enabled
                             ? "text-[#545454] hover:bg-[#f1f1f1] hover:text-black"
-                            : id === "ats"
-                              ? "cursor-not-allowed bg-[#fff4df] text-[#996f00]"
-                              : "cursor-not-allowed text-[#a0a0a0]"
+                            : "cursor-not-allowed text-[#a0a0a0]"
                       }`}
                     >
                       {label}
                     </button>
                   );
                 })}
+                <button
+                  type="button"
+                  aria-pressed={
+                    simpleQuickFormOpen &&
+                    builderSection !== "design" &&
+                    builderSection !== "layout"
+                  }
+                  aria-expanded={simpleQuickFormOpen}
+                  aria-controls="resume-builder-panel"
+                  onClick={() => {
+                    const open = !simpleQuickFormOpen;
+                    setSimpleQuickFormOpen(open);
+                    setSimpleMobilePreview(!open);
+                    if (open) setBuilderSection("content");
+                  }}
+                  className={`whitespace-nowrap rounded-md px-2.5 py-1.5 text-[12px] font-medium transition-colors sm:px-3 ${
+                    simpleQuickFormOpen &&
+                    builderSection !== "design" &&
+                    builderSection !== "layout"
+                      ? "bg-black text-white"
+                      : "text-[#545454] hover:bg-[#f1f1f1] hover:text-black"
+                  }`}
+                >
+                  Quick Form
+                </button>
               </nav>
               <div className="col-start-3 row-start-1 ml-auto flex shrink-0 items-center gap-2">
                 {userId && (
@@ -2851,7 +3171,7 @@ export default function Playground({
       <main
         className={
           simpleResumeMode
-            ? "flex min-h-0 flex-1 flex-col gap-3 bg-[#f6f6f6] px-4 pb-5 sm:px-8 lg:px-6"
+            ? "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-[#f6f6f6] px-4 pb-5 sm:px-8 lg:overflow-hidden lg:px-6"
             : "flex min-h-0 flex-1 flex-col gap-[8px] overflow-y-auto p-[8px] lg:flex-row lg:gap-0 lg:overflow-hidden"
         }
       >
@@ -2859,7 +3179,11 @@ export default function Playground({
         <div
           className={
             simpleResumeMode
-              ? "simple-resume-layout resume-fluid-shell mx-auto grid min-h-0 min-w-0 w-full flex-1 grid-cols-1 items-start gap-4 min-[900px]:gap-6"
+              ? `simple-resume-layout resume-fluid-shell mx-auto grid min-h-0 min-w-0 w-full flex-1 grid-cols-1 items-stretch gap-4 min-[900px]:gap-6 ${
+                  simpleQuickFormOpen
+                    ? "min-[900px]:grid-cols-[minmax(280px,0.8fr)_minmax(0,1.2fr)]"
+                    : ""
+                }`
               : "flex min-h-0 min-w-0 flex-1 flex-col gap-[8px] overflow-y-auto lg:flex-row lg:gap-0 lg:overflow-hidden"
           }
           data-preview-orientation={simpleResumeMode ? resumeStyle.orientation : undefined}
@@ -2875,7 +3199,7 @@ export default function Playground({
             tabIndex={view === "resume" ? 0 : undefined}
             className={
               simpleResumeMode
-                ? `min-w-0 flex-col self-stretch ${
+                ? `min-w-0 flex-col self-stretch min-[900px]:min-h-0 min-[900px]:overflow-y-auto ${
                     simpleQuickFormOpen ? "flex min-[900px]:order-1" : "hidden"
                   }`
                 : "flex min-h-[480px] w-full shrink-0 flex-col gap-[8px] sm:min-h-[560px] lg:min-h-0 lg:w-(--sidebar-w) lg:flex-none"
@@ -2885,7 +3209,7 @@ export default function Playground({
             <div
               className={
                 simpleResumeMode
-                  ? "min-h-max min-w-0 flex flex-1 flex-col"
+                  ? "min-h-max min-w-0 flex flex-1 flex-col min-[900px]:min-h-0"
                   : "min-h-0 min-w-0 flex flex-1 flex-col"
               }
             >
@@ -2970,6 +3294,7 @@ export default function Playground({
                   <AtsObserverPanel
                     csv={csv}
                     style={resumeStyle}
+                    aiEnabled={AI_TAILOR_ENABLED}
                     onCsvChange={setCsv}
                     onOpenAITailor={() => chooseBuilderSection("ai")}
                   />
@@ -3071,10 +3396,8 @@ export default function Playground({
           <section
             className={`${
               simpleResumeMode
-                ? `min-h-0 min-w-0 flex flex-col self-start overflow-hidden bg-transparent ${
+                ? `min-h-0 min-w-0 w-full flex flex-col self-stretch overflow-hidden bg-transparent ${
                     simpleQuickFormOpen ? "min-[900px]:order-2" : "min-[900px]:order-1"
-                  } ${
-                    resumeStyle.orientation === "portrait" ? "h-[calc(100dvh-84px)]" : "w-full"
                   } ${simpleMobilePreview ? "flex" : "hidden min-[900px]:flex"}`
                 : "flex min-h-[65vh] min-w-px shrink-0 flex-col overflow-clip rounded-[12px] bg-surface lg:min-h-0 lg:flex-1"
             }`}
@@ -3082,19 +3405,13 @@ export default function Playground({
             <div
               className={`flex shrink-0 border-b border-[#e2e2e2] bg-white ${
                 simpleResumeMode
-                  ? "resume-preview-toolbar-container min-h-10 border-0 bg-transparent px-0 py-1 font-mono text-[11px] text-[#545454]"
+                  ? "resume-preview-toolbar-container min-h-10 border-b border-[#e2e2e2] bg-white px-0 py-1 font-sans text-[12px] text-[#545454]"
                   : "h-10 items-center justify-between gap-2 bg-[#ffffff] px-4 font-mono text-[12px] text-ink3"
               }`}
             >
               {simpleResumeMode ? (
-                <div className="resume-preview-toolbar mx-auto flex w-full max-w-[720px] flex-col items-stretch justify-center gap-1 px-3 sm:px-0">
-                  <div className="resume-preview-toolbar__details flex min-w-0 items-center gap-2 sm:gap-3">
-                    <span className="shrink-0 font-semibold text-[#545454]">
-                      Click any line to edit
-                    </span>
-                    <span aria-hidden="true" className="text-[#a0a0a0]">
-                      ·
-                    </span>
+                <div className="resume-preview-toolbar mx-auto flex w-full max-w-full flex-col items-stretch justify-center gap-1 px-3 sm:px-4">
+                  <div className="resume-preview-toolbar__details flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:gap-x-3">
                     {status === "idle" ? (
                       <span className="truncate text-[#757575]">
                         {guestResumeMode
@@ -3120,54 +3437,46 @@ export default function Playground({
                       />
                     )}
                   </div>
-                  <div className="resume-preview-toolbar__actions flex min-w-0 max-w-full flex-wrap items-center justify-start gap-1.5">
+                  <div className="resume-preview-toolbar__actions flex min-w-0 max-w-full flex-wrap items-center justify-start gap-1 sm:gap-1.5">
                     <button
                       type="button"
                       disabled={isImportingPdf}
                       onClick={() => fileInput.current?.click()}
-                      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium text-[#3d3d3d] hover:bg-white disabled:cursor-wait disabled:opacity-60"
+                      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-[#e2e2e2] bg-white px-3 text-[12px] font-medium text-[#3d3d3d] hover:border-[#cbcbcb] hover:bg-[#f6f6f6] disabled:cursor-wait disabled:opacity-60"
                     >
                       <UploadIcon />
-                      {isImportingPdf ? "Importing PDF..." : "Upload PDF"}
+                      {isImportingPdf ? (
+                        "Importing PDF..."
+                      ) : (
+                        <>
+                          <span className="hidden min-[420px]:inline">Upload PDF</span>
+                          <span className="min-[420px]:hidden">Upload</span>
+                        </>
+                      )}
                     </button>
-                    <span aria-hidden="true" className="mx-0.5 text-[#a0a0a0]">
-                      ·
-                    </span>
-                    <button
-                      type="button"
-                      aria-expanded={simpleQuickFormOpen}
-                      aria-controls="resume-builder-panel"
-                      onClick={() => {
-                        const open = !simpleQuickFormOpen;
-                        setSimpleQuickFormOpen(open);
-                        setSimpleMobilePreview(!open);
-                        if (open) setBuilderSection("content");
-                      }}
-                      className="rounded-md border border-[#e2e2e2] bg-white px-2.5 py-1 text-[11px] font-medium text-[#3d3d3d] hover:bg-[#f6f6f6]"
-                    >
-                      {simpleQuickFormOpen ? "Close Quick Form" : "Quick Form"}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Zoom out"
-                      disabled={simplePreviewZoom <= 50}
-                      onClick={() => setSimplePreviewZoom((zoom) => Math.max(50, zoom - 10))}
-                      className="size-7 rounded text-[#545454] hover:bg-[#f6f6f6] disabled:opacity-40"
-                    >
-                      -
-                    </button>
-                    <span className="min-w-10 text-center tabular-nums text-[#545454]">
-                      {simplePreviewZoom}%
-                    </span>
-                    <button
-                      type="button"
-                      aria-label="Zoom in"
-                      disabled={simplePreviewZoom >= 150}
-                      onClick={() => setSimplePreviewZoom((zoom) => Math.min(150, zoom + 10))}
-                      className="size-7 rounded text-[#545454] hover:bg-[#f6f6f6] disabled:opacity-40"
-                    >
-                      +
-                    </button>
+                    <div className="flex shrink-0 items-center gap-0.5 rounded-md border border-[#e2e2e2] bg-white p-0.5">
+                      <button
+                        type="button"
+                        aria-label="Zoom out"
+                        disabled={simplePreviewZoom <= 50}
+                        onClick={() => setSimplePreviewZoom((zoom) => Math.max(50, zoom - 10))}
+                        className="size-8 rounded text-base text-[#545454] hover:bg-[#f6f6f6] disabled:opacity-40"
+                      >
+                        -
+                      </button>
+                      <span className="min-w-11 text-center text-[12px] font-medium tabular-nums text-[#545454]">
+                        {simplePreviewZoom}%
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Zoom in"
+                        disabled={simplePreviewZoom >= 150}
+                        onClick={() => setSimplePreviewZoom((zoom) => Math.min(150, zoom + 10))}
+                        className="size-8 rounded text-base text-[#545454] hover:bg-[#f6f6f6] disabled:opacity-40"
+                      >
+                        +
+                      </button>
+                    </div>
                   </div>
                 </div>
               ) : (
@@ -3189,6 +3498,7 @@ export default function Playground({
                 {inlineEditError}
               </p>
             )}
+
             {uploadError && (
               <p
                 role="alert"
@@ -3276,7 +3586,7 @@ export default function Playground({
           </section>
         </div>
       </main>
-      {simpleResumeMode && (
+      {simpleResumeMode && AI_TAILOR_ENABLED && (
         <AiResumeHelper
           csv={csv}
           signedIn={Boolean(userId)}

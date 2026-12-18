@@ -1,6 +1,14 @@
 import { parseCsv } from "../csv-parser";
 import { toCsv as serializeRows } from "../csv-serialize";
-import { parseResume, toCsv, type ResumeData } from "./form";
+import {
+  DEFAULT_RESUME_STYLE,
+  normalizeResumeStyle,
+  parseResume,
+  toCsv,
+  type NormalizedResumeStyleSettings,
+  type ResumeData,
+  type ResumeStyleSettings,
+} from "./form";
 
 export type ProfessionPresetId = "engineer" | "analyst" | "product" | "growth" | "campus";
 export type ProfessionTemplateStyle = "minimal" | "editorial" | "modern";
@@ -53,6 +61,38 @@ export type ProfessionPreset = {
 };
 
 type ProfessionPresetDefinition = Omit<ProfessionPreset, "csv">;
+
+export const PROFESSION_STYLE_SETTINGS = {
+  minimal: {
+    typography: "minimal",
+    headingFont: "DM Sans",
+    bodyFont: "DM Sans",
+  },
+  editorial: {
+    typography: "editorial-pair",
+    headingFont: "Fraunces",
+    bodyFont: "Source Sans 3",
+  },
+  modern: {
+    typography: "modern-sans",
+    headingFont: "Plus Jakarta Sans",
+    bodyFont: "Plus Jakarta Sans",
+  },
+} satisfies Record<
+  ProfessionTemplateStyle,
+  Pick<NormalizedResumeStyleSettings, "typography" | "headingFont" | "bodyFont">
+>;
+
+export function getProfessionResumeStyle(
+  preset: ProfessionPreset,
+  baseStyle: ResumeStyleSettings = DEFAULT_RESUME_STYLE,
+): NormalizedResumeStyleSettings {
+  return normalizeResumeStyle({
+    ...baseStyle,
+    accent: preset.accentColor,
+    ...PROFESSION_STYLE_SETTINGS[preset.defaultStyle],
+  });
+}
 
 const definitions: ProfessionPresetDefinition[] = [
   {

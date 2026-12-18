@@ -135,6 +135,7 @@ describe("resume AI and ATS tools", () => {
       <AtsObserverPanel
         csv={csv}
         style={DEFAULT_RESUME_STYLE}
+        aiEnabled
         onCsvChange={onCsvChange}
         onOpenAITailor={onOpenAITailor}
       />,

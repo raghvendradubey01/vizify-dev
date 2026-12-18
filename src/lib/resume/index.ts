@@ -7,6 +7,15 @@ const COLS = ["section", "title", "subtitle", "date", "details"] as const;
 type Col = (typeof COLS)[number];
 type Row = ResumeRow & { sourceIndex?: number };
 type ResumeLayout = "graphic" | "sidebar" | "executive" | "uiux" | "ats";
+type ResumeBlockType =
+  | "header"
+  | "section-heading"
+  | "summary-body"
+  | "skills-body"
+  | "section-body"
+  | "entry"
+  | "experience-entry"
+  | "education-entry";
 
 const RESUME_FONTS_URL =
   "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700&family=Fraunces:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;700&family=IBM+Plex+Sans:wght@400;700&family=Inter:wght@400;700&family=Lato:wght@400;700&family=Libre+Baskerville:wght@400;700&family=Lora:wght@400;700&family=Manrope:wght@400;700&family=Merriweather:wght@400;700&family=Montserrat:wght@400;500;600;700;800&family=Nunito+Sans:wght@400;700&family=Open+Sans:wght@400;600;700&family=Outfit:wght@400;700&family=Playfair+Display:wght@400;700&family=Plus+Jakarta+Sans:wght@400;700&family=Poppins:wght@400;700&family=Raleway:wght@400;500;600;700;800&family=Roboto:wght@400;700&family=Roboto+Slab:wght@600;700;800&family=Source+Sans+3:wght@400;700&family=Source+Serif+4:wght@400;700&family=Space+Grotesk:wght@400;700&display=swap";
@@ -25,17 +34,37 @@ const splitWithIndices = (value: string) =>
     .map((item, index) => ({ value: item.trim(), index }))
     .filter(({ value }) => Boolean(value));
 
+function blockAttributes(
+  enabled: boolean,
+  id: string,
+  type: ResumeBlockType,
+  sectionId: string,
+  order: number,
+): string {
+  if (!enabled) return "";
+  return ` data-vizify-block-id="${id}" data-vizify-block-type="${type}" data-vizify-section-id="${sectionId}" data-vizify-order="${order}"`;
+}
+
+function sectionAttributes(enabled: boolean, sectionId: string, order: number): string {
+  return enabled
+    ? ` data-vizify-section-id="${sectionId}" data-vizify-section-order="${order}"`
+    : "";
+}
+
 function editableValue(
   row: Row | undefined,
   field: Col,
   content: string,
   editable: boolean,
   itemIndex?: number,
+  valueSuffix = "",
 ): string {
   if (!editable || row?.sourceIndex === undefined) return content;
   const itemAttribute = itemIndex === undefined ? "" : ` data-vizify-item="${itemIndex}"`;
-  return `<span class="vizify-editable" data-vizify-edit="${field}" data-vizify-row="${row.sourceIndex}"${itemAttribute}>${content}</span>`;
+  const suffixAttribute = valueSuffix ? ` data-vizify-suffix="${esc(valueSuffix)}"` : "";
+  return `<span class="vizify-editable" data-vizify-edit="${field}" data-vizify-row="${row.sourceIndex}"${itemAttribute}${suffixAttribute}>${content}</span>`;
 }
+
 const KINDS: [string, RegExp][] = [
   ["about", /about|summary|profile|objective/],
   ["experience", /experience|employment|work/],
@@ -56,10 +85,452 @@ const TEMPLATES = new Map(
 const RESUME_PREVIEW_SCRIPT = `<script>
 var content = document.getElementById("resume-content");
 var pageFit = null;
+var activeEdit = null;
 var pendingEdit = null;
+var editCounter = 0;
+var blockCommandCounter = 0;
+var selectedBlockIds = [];
+var lockedBlockIds = [];
+var pendingSelectedRows = [];
+var pendingBlockCommands = Object.create(null);
+var lastResumeHtml = null;
+var hoveredBlockId = null;
+var lastClickedField = null;
 var editStyle = document.createElement("style");
-editStyle.textContent = ".vizify-editable{cursor:text;border-radius:4px;transition:background-color 120ms ease,outline-color 120ms ease}.vizify-editable:hover{background:#eff3fe;outline:1px solid rgba(39,111,241,.35)}.vizify-editing{display:block!important;background:#fff;outline:1px solid #276ef1;padding:2px 4px}.vizify-inline-editor textarea,.vizify-inline-editor input{display:block;box-sizing:border-box;width:100%;padding:8px 10px;border:1px solid #276ef1;border-radius:6px;background:#fff;color:#111;font:inherit;line-height:1.45;resize:vertical;outline:none}.vizify-inline-editor textarea{min-height:84px}.vizify-inline-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}.vizify-inline-actions button{border:0;border-radius:5px;padding:6px 12px;font:600 12px Arial,sans-serif;cursor:pointer}.vizify-inline-cancel{background:transparent;color:#555}.vizify-inline-save{background:#111;color:#fff}";
+editStyle.textContent = ".vizify-editable{cursor:pointer}.vizify-block-editing{background:#fff}";
 document.head.appendChild(editStyle);
+var selectionLayer = document.createElement("div");
+selectionLayer.setAttribute("aria-hidden", "true");
+selectionLayer.style.cssText = "position:fixed;inset:0;z-index:2147483647;pointer-events:none";
+document.body.appendChild(selectionLayer);
+function getBlockElements(blockId) {
+  if (!content || !blockId) return [];
+  return Array.from(content.querySelectorAll("[data-vizify-block-id]")).filter(function(element) {
+    return element.getAttribute("data-vizify-block-id") === blockId;
+  });
+}
+function getBlockEditTargets(blockId) {
+  var containers = Array.from(content.querySelectorAll("[data-vizify-edit-container]"));
+  var container = containers.find(function(element) {
+    return element.getAttribute("data-vizify-edit-container") === blockId;
+  });
+  return container ? [container] : getBlockElements(blockId);
+}
+function editableFieldsInTargets(targets) {
+  var fields = [];
+  targets.forEach(function(target) {
+    var descendants = [target].concat(Array.from(target.querySelectorAll("[data-vizify-edit]")));
+    descendants.forEach(function(element) {
+      if (element.matches("[data-vizify-edit]") && fields.indexOf(element) === -1) fields.push(element);
+    });
+  });
+  return fields;
+}
+function blockSignature(blockId) {
+  var elements = getBlockElements(blockId);
+  if (!elements.length) return "";
+  var type = elements[0].getAttribute("data-vizify-block-type") || "";
+  var section = elements[0].getAttribute("data-vizify-section-id") || "";
+  var text = elements.map(function(element) {
+    return (element.innerText || element.textContent || "").replace(/\\s+/g, " ").trim();
+  }).join("|");
+  return type + "|" + section + "|" + text;
+}
+function isBlockLocked(blockId) {
+  return lockedBlockIds.indexOf(blockId) !== -1;
+}
+function rowIndicesForBlocks(blockIds, includeLocked) {
+  var indices = [];
+  blockIds.forEach(function(blockId) {
+    if (!includeLocked && isBlockLocked(blockId)) return;
+    var elements = getBlockElements(blockId);
+    var blockType = elements[0] && elements[0].getAttribute("data-vizify-block-type");
+    if (blockType === "section-heading" && elements[0]) {
+      var section = elements[0].closest("[data-vizify-section-id]");
+      if (section) elements = [section];
+    }
+    elements.forEach(function(element) {
+      var rowElements = [element].concat(Array.from(element.querySelectorAll("[data-vizify-row]")));
+      rowElements.forEach(function(rowElement) {
+        var rowValue = rowElement.getAttribute("data-vizify-row");
+        if (rowValue === null) return;
+        var rowIndex = Number(rowValue);
+        if (Number.isInteger(rowIndex) && indices.indexOf(rowIndex) === -1) indices.push(rowIndex);
+      });
+    });
+  });
+  return indices.sort(function(left, right) { return left - right; });
+}
+function allBlockIds() {
+  return Array.from(content.querySelectorAll("[data-vizify-block-id]")).reduce(function(ids, element) {
+    var blockId = element.getAttribute("data-vizify-block-id");
+    if (blockId && ids.indexOf(blockId) === -1) ids.push(blockId);
+    return ids;
+  }, []);
+}
+function selectBlocksForRows(rowIndices) {
+  var blockIds = [];
+  rowIndices.forEach(function(rowIndex) {
+    var field = content.querySelector('[data-vizify-row="' + rowIndex + '"]');
+    var blockId = field && blockIdFromTarget(field);
+    if (blockId && blockIds.indexOf(blockId) === -1) blockIds.push(blockId);
+  });
+  if (!blockIds.length) {
+    pendingSelectedRows = rowIndices.slice();
+    return;
+  }
+  pendingSelectedRows = [];
+  selectedBlockIds = blockIds;
+  drawSelection();
+}
+function applyPendingSelection() {
+  if (pendingSelectedRows.length) selectBlocksForRows(pendingSelectedRows);
+}
+function requestBlockCommand(action) {
+  if (!selectedBlockIds.length && action !== "paste" && action !== "undo" && action !== "redo") return;
+  var includeLocked = action === "copy" || action === "paste";
+  var rowIndices = rowIndicesForBlocks(selectedBlockIds, includeLocked);
+  if ((action === "delete" || action === "duplicate" || action === "copy") && !rowIndices.length) return;
+  var requestId = String(Date.now()) + "-" + String(++blockCommandCounter);
+  pendingBlockCommands[requestId] = action;
+  var message = {
+    type: "vizify:resume-block-command",
+    requestId: requestId,
+    action: action,
+    rowIndices: rowIndices
+  };
+  if (action === "paste") {
+    message.afterIndex = rowIndices.length ? rowIndices[rowIndices.length - 1] : null;
+  }
+  window.parent.postMessage(message, "*");
+}
+function drawSelection() {
+  if (!selectionLayer) return;
+  selectionLayer.innerHTML = "";
+  var visibleIds = selectedBlockIds.slice();
+  if (hoveredBlockId && visibleIds.indexOf(hoveredBlockId) === -1) visibleIds.push(hoveredBlockId);
+  lockedBlockIds.forEach(function(blockId) {
+    if (visibleIds.indexOf(blockId) === -1) visibleIds.push(blockId);
+  });
+  visibleIds.forEach(function(blockId) {
+    var elements = getBlockElements(blockId);
+    if (!elements.length) return;
+    var bounds = elements.reduce(function(result, element) {
+      var rect = element.getBoundingClientRect();
+      return {
+        left: Math.min(result.left, rect.left),
+        top: Math.min(result.top, rect.top),
+        right: Math.max(result.right, rect.right),
+        bottom: Math.max(result.bottom, rect.bottom)
+      };
+    }, { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
+    if (!Number.isFinite(bounds.left) || !Number.isFinite(bounds.top)) return;
+    var selected = selectedBlockIds.indexOf(blockId) !== -1;
+    if (selected || hoveredBlockId === blockId) {
+      var outline = document.createElement("div");
+      outline.style.cssText =
+        "position:fixed;left:" + bounds.left + "px;top:" + bounds.top + "px;width:" +
+        Math.max(0, bounds.right - bounds.left) + "px;height:" +
+        Math.max(0, bounds.bottom - bounds.top) + "px;box-sizing:border-box;pointer-events:none;" +
+        (selected
+          ? "border:2px solid #276ef1"
+          : "border:1px solid rgba(39,111,241,.4)");
+      outline.setAttribute("data-vizify-selection", blockId);
+      selectionLayer.appendChild(outline);
+    }
+    if (isBlockLocked(blockId)) {
+      var lockBadge = document.createElement("span");
+      lockBadge.textContent = "🔒";
+      lockBadge.setAttribute("aria-label", "Locked");
+      lockBadge.style.cssText =
+        "position:fixed;left:" + Math.max(0, bounds.right - 20) + "px;top:" +
+        Math.max(0, bounds.top - 20) + "px;padding:2px 4px;background:#fff;border:1px solid #d5d5d5;border-radius:4px;font:12px sans-serif";
+      selectionLayer.appendChild(lockBadge);
+    }
+  });
+}
+function blockIdFromTarget(target) {
+  var block = target instanceof Element ? target.closest("[data-vizify-block-id]") : null;
+  return block && content && content.contains(block)
+    ? block.getAttribute("data-vizify-block-id")
+    : null;
+}
+function editableFieldFromTarget(target) {
+  var field = target instanceof Element ? target.closest("[data-vizify-edit]") : null;
+  return field && content && content.contains(field) ? field : null;
+}
+function caretRangeAtPoint(event, target) {
+  var range = null;
+  if (document.caretRangeFromPoint) {
+    range = document.caretRangeFromPoint(event.clientX, event.clientY);
+  } else if (document.caretPositionFromPoint) {
+    var position = document.caretPositionFromPoint(event.clientX, event.clientY);
+    if (position) {
+      range = document.createRange();
+      range.setStart(position.offsetNode, position.offset);
+      range.collapse(true);
+    }
+  }
+  return range && target.contains(range.startContainer) ? range : null;
+}
+function beginInlineEdit(target, clickEvent) {
+  var blockId = blockIdFromTarget(target);
+  if (
+    !target ||
+    pendingEdit ||
+    activeEdit ||
+    target.hasAttribute("data-vizify-pending") ||
+    isBlockLocked(blockId)
+  ) return;
+  var targets = getBlockEditTargets(blockId);
+  var fields = editableFieldsInTargets(targets).map(function(field) {
+    var itemValue = field.getAttribute("data-vizify-item");
+    return {
+      element: field,
+      originalText: field.textContent || "",
+      field: field.getAttribute("data-vizify-edit"),
+      rowIndex: Number(field.getAttribute("data-vizify-row")),
+      itemIndex: itemValue === null ? undefined : Number(itemValue),
+      suffix: field.getAttribute("data-vizify-suffix") || ""
+    };
+  });
+  if (!targets.length || !fields.length) return;
+  activeEdit = {
+    blockId: blockId,
+    targets: targets,
+    originals: targets.map(function(editTarget) {
+      return {
+        target: editTarget,
+        html: editTarget.innerHTML,
+        display: editTarget.style.display
+      };
+    }),
+    fields: fields
+  };
+  var selection = window.getSelection();
+  var range = clickEvent ? caretRangeAtPoint(clickEvent, target) : null;
+  if (!range && selection && selection.rangeCount) {
+    range = selection.getRangeAt(0).cloneRange();
+  }
+  targets.forEach(function(editTarget) {
+    editTarget.contentEditable = "true";
+    editTarget.classList.add("vizify-block-editing");
+    if (editTarget.hasAttribute("data-vizify-edit-container")) {
+      editTarget.style.display = "block";
+    }
+  });
+  var focusTarget = targets.find(function(editTarget) {
+    return editTarget.contains(target);
+  }) || targets[0];
+  focusTarget.focus();
+  if (range && target.contains(range.startContainer) && selection) {
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+}
+function restoreInlineEdit(edit) {
+  edit.originals.forEach(function(original) {
+    original.target.contentEditable = "false";
+    original.target.classList.remove("vizify-block-editing");
+    original.target.style.display = original.display;
+    original.target.innerHTML = original.html;
+  });
+}
+function replacementValuesForFields(edit, replacementText) {
+  var normalizedText = replacementText.replace(/\\r\\n?/g, "\\n").trim();
+  var lines = normalizedText ? normalizedText.split("\\n") : [""];
+  if (edit.fields.length === 1) return [lines.join(" ").trim()];
+  if (lines.length > edit.fields.length) {
+    lines = lines.slice(0, edit.fields.length - 1).concat(
+      lines.slice(edit.fields.length - 1).join(" ")
+    );
+  }
+  while (lines.length < edit.fields.length) lines.push("");
+  return lines;
+}
+function finishInlineEdit(commit) {
+  if (!activeEdit) return;
+  var edit = activeEdit;
+  activeEdit = null;
+  edit.targets.forEach(function(target) {
+    target.contentEditable = "false";
+    target.classList.remove("vizify-block-editing");
+  });
+  edit.originals.forEach(function(original) {
+    original.target.style.display = original.display;
+  });
+  if (!commit) {
+    restoreInlineEdit(edit);
+    drawSelection();
+    return;
+  }
+  var replacedStructure = edit.fields.some(function(field) { return !field.element.isConnected; });
+  if (replacedStructure) {
+    var replacementText = edit.targets.map(function(target) {
+      return target.innerText || target.textContent || "";
+    }).join("\\n");
+    restoreInlineEdit(edit);
+    var replacementValues = replacementValuesForFields(edit, replacementText);
+    edit.fields.forEach(function(field, index) {
+      field.element.textContent = replacementValues[index] || "";
+    });
+  }
+  var updates = edit.fields.map(function(field) {
+    var value = (field.element.innerText || field.element.textContent || "")
+      .replace(/\\r/g, "")
+      .replace(/\\n+/g, " ")
+      .trim();
+    return {
+      rowIndex: field.rowIndex,
+      field: field.field,
+      value: value + field.suffix,
+      itemIndex: field.itemIndex
+    };
+  }).filter(function(update, index) {
+    return update.value !== edit.fields[index].originalText + edit.fields[index].suffix;
+  });
+  if (!updates.length) {
+    restoreInlineEdit(edit);
+    drawSelection();
+    return;
+  }
+  var requestId = String(Date.now()) + "-" + String(++editCounter);
+  pendingEdit = { requestId: requestId, originals: edit.originals };
+  var message = {
+    type: "vizify:resume-inline-edit",
+    requestId: requestId,
+    updates: updates
+  };
+  window.parent.postMessage(message, "*");
+}
+if (content) {
+  content.addEventListener("click", function(event) {
+    if (activeEdit || !(event.target instanceof Element)) return;
+    var blockId = blockIdFromTarget(event.target);
+    lastClickedField = editableFieldFromTarget(event.target);
+    if (!blockId) {
+      selectedBlockIds = [];
+      hoveredBlockId = null;
+      lastClickedField = null;
+    } else if (event.shiftKey) {
+      var selectedIndex = selectedBlockIds.indexOf(blockId);
+      if (selectedIndex === -1) selectedBlockIds.push(blockId);
+      else selectedBlockIds.splice(selectedIndex, 1);
+    } else {
+      selectedBlockIds = [blockId];
+    }
+    drawSelection();
+    if (!event.shiftKey && lastClickedField) beginInlineEdit(lastClickedField, event);
+  });
+  content.addEventListener("dblclick", function(event) {
+    if (!(event.target instanceof Element)) return;
+    var field = editableFieldFromTarget(event.target);
+    if (field) beginInlineEdit(field);
+  });
+  content.addEventListener("pointerover", function(event) {
+    if (!(event.target instanceof Element)) return;
+    hoveredBlockId = blockIdFromTarget(event.target);
+    drawSelection();
+  });
+  content.addEventListener("pointerout", function(event) {
+    var fromId = blockIdFromTarget(event.target);
+    var toId = blockIdFromTarget(event.relatedTarget);
+    if (fromId !== toId) {
+      hoveredBlockId = toId;
+      drawSelection();
+    }
+  });
+  document.addEventListener("keydown", function(event) {
+    if (activeEdit) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        finishInlineEdit(false);
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        finishInlineEdit(true);
+      }
+      return;
+    }
+    var command = event.ctrlKey || event.metaKey;
+    var key = event.key.toLowerCase();
+    if (command && key === "a") {
+      event.preventDefault();
+      selectedBlockIds = allBlockIds();
+      drawSelection();
+      return;
+    }
+    if (command && key === "c") {
+      event.preventDefault();
+      requestBlockCommand("copy");
+      return;
+    }
+    if (command && key === "v") {
+      event.preventDefault();
+      requestBlockCommand("paste");
+      return;
+    }
+    if (command && key === "d") {
+      event.preventDefault();
+      requestBlockCommand("duplicate");
+      return;
+    }
+    if (command && key === "l") {
+      event.preventDefault();
+      selectedBlockIds.forEach(function(blockId) {
+        var index = lockedBlockIds.indexOf(blockId);
+        if (index === -1) lockedBlockIds.push(blockId);
+        else lockedBlockIds.splice(index, 1);
+      });
+      drawSelection();
+      return;
+    }
+    if (command && key === "z") {
+      event.preventDefault();
+      requestBlockCommand(event.shiftKey ? "redo" : "undo");
+      return;
+    }
+    if (event.key === "Delete" || event.key === "Backspace") {
+      if (selectedBlockIds.length) {
+        event.preventDefault();
+        requestBlockCommand("delete");
+      }
+      return;
+    }
+    if (event.key === "Escape") {
+      selectedBlockIds = [];
+      drawSelection();
+      return;
+    }
+    if (event.key !== "Enter" || selectedBlockIds.length !== 1) return;
+    var field = lastClickedField;
+    if (!field || !content.contains(field)) {
+      var elements = getBlockElements(selectedBlockIds[0]);
+      field = elements
+        .map(function(element) {
+          return element.matches("[data-vizify-edit]")
+            ? element
+            : element.querySelector("[data-vizify-edit]");
+        })
+        .find(Boolean);
+    }
+    if (field) {
+      event.preventDefault();
+      beginInlineEdit(field);
+    }
+  });
+  content.addEventListener("focusout", function(event) {
+    if (activeEdit && activeEdit.targets.indexOf(event.target) !== -1) finishInlineEdit(true);
+  });
+}
+document.addEventListener("pointerdown", function(event) {
+  if (!activeEdit) return;
+  var insideEditor = activeEdit.targets.some(function(target) {
+    return target === event.target || target.contains(event.target);
+  });
+  if (!insideEditor) finishInlineEdit(true);
+}, true);
+window.addEventListener("resize", drawSelection);
+window.addEventListener("scroll", drawSelection);
 function fitResumeToWidth(settings) {
   if (!content || !settings || !Number.isFinite(settings.pageWidth) || !Number.isFinite(settings.pageHeight)) return;
   var resume = content.querySelector(".resume");
@@ -79,6 +550,7 @@ function fitResumeToWidth(settings) {
 }
 function reportHeight() {
   requestAnimationFrame(function() {
+    drawSelection();
     var page = content ? content.querySelector(".resume") : null;
     var pageHeight = page ? Math.ceil(page.getBoundingClientRect().height) : 0;
     var pageScrollHeight = page ? Math.ceil(page.scrollHeight) : 0;
@@ -127,6 +599,42 @@ if (content && window.ResizeObserver) {
   resizeObserver.observe(content);
   resizeObserver.observe(document.documentElement);
 }
+window.addEventListener("message", function(event) {
+  if (
+    event.source !== window.parent ||
+    !event.data ||
+    event.data.type !== "vizify:resume-inline-edit-result" ||
+    !pendingEdit ||
+    event.data.requestId !== pendingEdit.requestId
+  ) return;
+  var edit = pendingEdit;
+  pendingEdit = null;
+  if (event.data.ok !== true) restoreInlineEdit(edit);
+});
+window.addEventListener("message", function(event) {
+  if (
+    event.source !== window.parent ||
+    !event.data ||
+    event.data.type !== "vizify:resume-block-command-result" ||
+    typeof event.data.requestId !== "string" ||
+    !Object.prototype.hasOwnProperty.call(pendingBlockCommands, event.data.requestId)
+  ) return;
+  var action = pendingBlockCommands[event.data.requestId];
+  delete pendingBlockCommands[event.data.requestId];
+  if (event.data.ok !== true) return;
+  if (action === "delete" || action === "undo" || action === "redo") {
+    selectedBlockIds = [];
+    if (action !== "delete") lockedBlockIds = [];
+    drawSelection();
+    return;
+  }
+  if (
+    (action === "duplicate" || action === "paste") &&
+    Array.isArray(event.data.insertedRowIndices)
+  ) {
+    selectBlocksForRows(event.data.insertedRowIndices);
+  }
+});
 window.addEventListener("load", reportHeight);
 if (document.fonts && document.fonts.ready) {
   document.fonts.ready.then(function() {
@@ -147,6 +655,13 @@ window.addEventListener("message", function(event) {
       reportHeight();
     };
     document.head.appendChild(fontLink);
+  }
+  var lockSnapshots = null;
+  if (lastResumeHtml !== event.data.html) {
+    lockSnapshots = lockedBlockIds.map(function(blockId) {
+      return { blockId: blockId, signature: blockSignature(blockId) };
+    });
+    lastResumeHtml = event.data.html;
   }
   var styleElement = document.getElementById("resume-styles");
   if (styleElement && typeof event.data.css === "string") {
@@ -199,110 +714,29 @@ window.addEventListener("message", function(event) {
   currentChildren.slice(nextChildren.length).forEach(function(child) {
     if (child.parentNode === content) content.removeChild(child);
   });
+  if (lockSnapshots) {
+    var restoredLocks = [];
+    var currentBlockIds = allBlockIds();
+    lockSnapshots.forEach(function(lock) {
+      var blockId = lock.blockId;
+      if (!getBlockElements(blockId).length || blockSignature(blockId) !== lock.signature) {
+        blockId = currentBlockIds.find(function(candidate) {
+          return (
+            restoredLocks.indexOf(candidate) === -1 &&
+            blockSignature(candidate) === lock.signature
+          );
+        });
+      }
+      if (blockId && restoredLocks.indexOf(blockId) === -1) restoredLocks.push(blockId);
+    });
+    lockedBlockIds = restoredLocks;
+  }
+  applyPendingSelection();
   if (event.data.fitToWidth === true) {
     pageFit = event.data;
     fitResumeToWidth(pageFit);
   }
   reportHeight();
-});
-if (content) {
-  content.addEventListener("click", function(event) {
-    if (pendingEdit || !(event.target instanceof Element)) return;
-    var target = event.target.closest("[data-vizify-edit]");
-    if (!target || !content.contains(target) || target.hasAttribute("data-vizify-pending")) return;
-    var field = target.getAttribute("data-vizify-edit");
-    var rowIndex = Number(target.getAttribute("data-vizify-row"));
-    var itemValue = target.getAttribute("data-vizify-item");
-    if (!Number.isInteger(rowIndex) || !field) return;
-
-    event.preventDefault();
-    event.stopPropagation();
-    var originalHtml = target.innerHTML;
-    var input = document.createElement(field === "details" ? "textarea" : "input");
-    input.value = target.textContent || "";
-    var editor = document.createElement("div");
-    editor.className = "vizify-inline-editor";
-    editor.appendChild(input);
-
-    var actions = document.createElement("div");
-    actions.className = "vizify-inline-actions";
-    var cancel = document.createElement("button");
-    cancel.type = "button";
-    cancel.className = "vizify-inline-cancel";
-    cancel.textContent = "Cancel";
-    var save = document.createElement("button");
-    save.type = "button";
-    save.className = "vizify-inline-save";
-    save.textContent = "✓ Save";
-    actions.appendChild(cancel);
-    actions.appendChild(save);
-    editor.appendChild(actions);
-
-    target.classList.add("vizify-editing");
-    target.innerHTML = "";
-    target.appendChild(editor);
-
-    function cancelEdit() {
-      target.classList.remove("vizify-editing");
-      target.innerHTML = originalHtml;
-      pendingEdit = null;
-    }
-
-    function saveEdit() {
-      var requestId = String(Date.now()) + "-" + String(Math.random());
-      pendingEdit = {
-        target: target,
-        originalHtml: originalHtml,
-        requestId: requestId,
-        value: input.value,
-      };
-      target.setAttribute("data-vizify-pending", "true");
-      var message = {
-        type: "vizify:resume-inline-edit",
-        requestId: requestId,
-        rowIndex: rowIndex,
-        field: field,
-        value: input.value,
-      };
-      if (itemValue !== null) message.itemIndex = Number(itemValue);
-      window.parent.postMessage(message, "*");
-    }
-
-    cancel.addEventListener("click", cancelEdit);
-    save.addEventListener("click", saveEdit);
-    input.addEventListener("keydown", function(keyEvent) {
-      if (keyEvent.key === "Escape") {
-        keyEvent.preventDefault();
-        cancelEdit();
-      } else if (keyEvent.key === "Enter" && (keyEvent.ctrlKey || keyEvent.metaKey)) {
-        keyEvent.preventDefault();
-        saveEdit();
-      }
-    });
-    input.focus();
-    if (field === "details" && input.setSelectionRange) {
-      input.setSelectionRange(input.value.length, input.value.length);
-    }
-  });
-}
-window.addEventListener("message", function(event) {
-  if (
-    event.source !== window.parent ||
-    !event.data ||
-    event.data.type !== "vizify:resume-inline-edit-result" ||
-    !pendingEdit ||
-    event.data.requestId !== pendingEdit.requestId
-  ) return;
-  var edit = pendingEdit;
-  pendingEdit = null;
-  edit.target.classList.remove("vizify-editing");
-  edit.target.removeAttribute("data-vizify-pending");
-  if (event.data.ok === true) {
-    edit.target.textContent = edit.value;
-    return;
-  }
-  edit.target.innerHTML = edit.originalHtml;
-  edit.target.setAttribute("aria-label", typeof event.data.error === "string" ? event.data.error : "Could not save this edit.");
 });
 window.parent.postMessage({ type: "vizify:resume-preview-ready" }, "*");
 </script>`;
@@ -381,9 +815,15 @@ function readRows(csv: string): { rows: Row[]; missing: string[] } {
   return { rows, missing: [] };
 }
 
-function entry(row: Row, format: (value: string) => string, editable: boolean): string {
+function entry(
+  row: Row,
+  format: (value: string) => string,
+  blockAttrs: string,
+  editable: boolean,
+): string {
   const items = splitWithIndices(row.details);
   return render("entry", {
+    BLOCK_ATTRS: blockAttrs,
     TITLE: row.title
       ? render("title", { VALUE: editableValue(row, "title", esc(row.title), editable) })
       : "",
@@ -407,7 +847,14 @@ function entry(row: Row, format: (value: string) => string, editable: boolean): 
   });
 }
 
-function renderSection(name: string, rows: Row[], layout?: ResumeLayout, editable = false): string {
+function renderSection(
+  name: string,
+  rows: Row[],
+  layout: ResumeLayout | undefined,
+  withBlocks: boolean,
+  sectionId: string,
+  sectionOrder: number,
+): string {
   const kind = kindOf(name);
   const items = rows.flatMap((row) =>
     splitWithIndices(row.details).map((item) => ({ ...item, row })),
@@ -415,53 +862,106 @@ function renderSection(name: string, rows: Row[], layout?: ResumeLayout, editabl
   let body: string;
 
   if (rows.some((row) => row.title)) {
-    body = rows.map((row) => entry(row, kind === "references" ? rich : esc, editable)).join("");
-  } else if (kind === "about") {
+    const type: ResumeBlockType =
+      kind === "experience"
+        ? "experience-entry"
+        : kind === "education"
+          ? "education-entry"
+          : "entry";
     body = rows
+      .map((row, index) =>
+        entry(
+          row,
+          kind === "references" ? rich : esc,
+          blockAttributes(
+            withBlocks,
+            `${sectionId}-entry-${row.sourceIndex ?? index}`,
+            type,
+            sectionId,
+            index,
+          ),
+          withBlocks,
+        ),
+      )
+      .join("");
+  } else if (kind === "about") {
+    const paragraphs = rows
       .map((row) =>
         render("paragraph", {
-          VALUE: editableValue(row, "details", esc(row.details), editable),
+          BLOCK_ATTRS: blockAttributes(
+            withBlocks,
+            `${sectionId}-body`,
+            "summary-body",
+            sectionId,
+            0,
+          ),
+          VALUE: editableValue(row, "details", esc(row.details), withBlocks),
         }),
       )
       .join("");
+    body = withBlocks
+      ? `<div data-vizify-edit-container="${sectionId}-body" style="display:contents">${paragraphs}</div>`
+      : paragraphs;
   } else if (kind === "skills") {
     body = render("skills", {
+      BLOCK_ATTRS: blockAttributes(withBlocks, `${sectionId}-body`, "skills-body", sectionId, 0),
       ITEMS: items
         .map(({ value, row, index }) => {
           const match = /^(.*?)\s+(\d{1,3})%$/.exec(value);
-          const content =
-            layout === "graphic" && match
-              ? render("graphic-skill", { NAME: esc(match[1]), SCORE: match[2] })
-              : render("skill", { VALUE: esc(value) });
-          return editableValue(row, "details", content, editable, index);
+          if (layout === "graphic" && match) {
+            return render("graphic-skill", {
+              NAME: editableValue(
+                row,
+                "details",
+                esc(match[1]),
+                withBlocks,
+                index,
+                value.slice(match[1].length),
+              ),
+              SCORE: match[2],
+            });
+          }
+          return render("skill", {
+            VALUE: editableValue(row, "details", esc(value), withBlocks, index),
+          });
         })
         .join(""),
     });
   } else if (kind === "languages" && layout === "graphic") {
     body = render("languages", {
+      BLOCK_ATTRS: blockAttributes(withBlocks, `${sectionId}-body`, "section-body", sectionId, 0),
       ITEMS: items
         .map(({ value, row, index }) => {
           const { name, score } = languageLevel(value);
+          const suffix = value.slice(name.length);
           const content = render("language", {
-            NAME: esc(name),
+            NAME: editableValue(row, "details", esc(name), withBlocks, index, suffix),
             SCORE: String(score ?? 0),
             LABEL: score === null ? "" : `${score}%`,
           });
-          return editableValue(row, "details", content, editable, index);
+          return content;
         })
         .join(""),
     });
   } else if (rows.length === 1 && items.length === 1 && kind !== "languages") {
     const { row, value, index } = items[0];
     body = render("paragraph", {
-      VALUE: editableValue(row, "details", esc(value), editable, index),
+      BLOCK_ATTRS: blockAttributes(
+        withBlocks,
+        `${sectionId}-body`,
+        kind === "about" ? "summary-body" : "section-body",
+        sectionId,
+        0,
+      ),
+      VALUE: editableValue(row, "details", esc(value), withBlocks, index),
     });
   } else {
     body = render("list", {
+      BLOCK_ATTRS: blockAttributes(withBlocks, `${sectionId}-body`, "section-body", sectionId, 0),
       ITEMS: items
         .map(({ value, row, index }) =>
           render("bullet", {
-            VALUE: editableValue(row, "details", rich(value), editable, index),
+            VALUE: editableValue(row, "details", rich(value), withBlocks, index),
           }),
         )
         .join(""),
@@ -470,7 +970,15 @@ function renderSection(name: string, rows: Row[], layout?: ResumeLayout, editabl
 
   return render("section", {
     KIND: kind,
-    NAME: editableValue(rows[0], "section", esc(name), editable),
+    SECTION_ATTRS: sectionAttributes(withBlocks, sectionId, sectionOrder),
+    HEADING_ATTRS: blockAttributes(
+      withBlocks,
+      `${sectionId}-heading`,
+      "section-heading",
+      sectionId,
+      0,
+    ),
+    NAME: editableValue(rows[0], "section", esc(name), withBlocks),
     BODY: body,
   });
 }
@@ -490,7 +998,7 @@ function atsSectionName(name: string): string | undefined {
   return ATS_SECTION_NAMES.find(([, pattern]) => pattern.test(name.toLowerCase()))?.[0];
 }
 
-function atsEntry(row: Row, editable: boolean): string {
+function atsEntry(row: Row, blockAttrs: string, editable: boolean): string {
   const heading = [
     row.title ? editableValue(row, "title", esc(row.title), editable) : "",
     row.subtitle ? editableValue(row, "subtitle", esc(row.subtitle), editable) : "",
@@ -510,29 +1018,72 @@ function atsEntry(row: Row, editable: boolean): string {
         )
         .join("")}</ul>`
     : "";
-  return `<article class="ats-entry">${headingHtml}${detailsHtml}</article>`;
+  return `<article class="ats-entry"${blockAttrs}>${headingHtml}${detailsHtml}</article>`;
 }
 
-function atsSection(name: string, rows: Row[], editable: boolean): string {
+function atsSection(
+  name: string,
+  rows: Row[],
+  withBlocks: boolean,
+  sectionId: string,
+  sectionOrder: number,
+): string {
   if (name === "Summary") {
     const paragraphs = rows
       .map((row) => {
         const field = row.details ? "details" : row.title ? "title" : "subtitle";
         const value = row.details || row.title || row.subtitle;
-        return value ? `<p>${editableValue(row, field, esc(value), editable)}</p>` : "";
+        return value
+          ? `<p${blockAttributes(withBlocks, `${sectionId}-body`, "summary-body", sectionId, 0)}>${editableValue(row, field, esc(value), withBlocks)}</p>`
+          : "";
       })
       .join("");
-    return paragraphs
-      ? `<section data-ats-section="Summary"><h2>${editableValue(rows[0], "section", "Summary", editable)}</h2>${paragraphs}</section>`
-      : "";
+    if (!paragraphs) return "";
+    const body = withBlocks
+      ? `<div data-vizify-edit-container="${sectionId}-body" style="display:contents">${paragraphs}</div>`
+      : paragraphs;
+    return `<section data-ats-section="Summary"${sectionAttributes(
+      withBlocks,
+      sectionId,
+      sectionOrder,
+    )}><h2${blockAttributes(withBlocks, `${sectionId}-heading`, "section-heading", sectionId, 0)}>${editableValue(rows[0], "section", "Summary", withBlocks)}</h2>${body}</section>`;
   }
-  const content = rows.map((row) => atsEntry(row, editable)).join("");
+  const type: ResumeBlockType =
+    name === "Experience"
+      ? "experience-entry"
+      : name === "Education"
+        ? "education-entry"
+        : name === "Skills"
+          ? "skills-body"
+          : "entry";
+  const groupedSkillId = `${sectionId}-body`;
+  const content = rows
+    .map((row, index) =>
+      atsEntry(
+        row,
+        blockAttributes(
+          withBlocks,
+          type === "skills-body"
+            ? groupedSkillId
+            : `${sectionId}-entry-${row.sourceIndex ?? index}`,
+          type,
+          sectionId,
+          type === "skills-body" ? 0 : index,
+        ),
+        withBlocks,
+      ),
+    )
+    .join("");
   return content
-    ? `<section data-ats-section="${esc(name)}"><h2>${editableValue(rows[0], "section", esc(name), editable)}</h2>${content}</section>`
+    ? `<section data-ats-section="${esc(name)}"${sectionAttributes(
+        withBlocks,
+        sectionId,
+        sectionOrder,
+      )}><h2${blockAttributes(withBlocks, `${sectionId}-heading`, "section-heading", sectionId, 0)}>${editableValue(rows[0], "section", esc(name), withBlocks)}</h2>${content}</section>`
     : "";
 }
 
-function renderAtsResume(rows: Row[], editable = false): string {
+function renderAtsResume(rows: Row[], withBlocks = false): string {
   let name = "";
   let nameRow: Row | undefined;
   let role = "";
@@ -564,18 +1115,21 @@ function renderAtsResume(rows: Row[], editable = false): string {
     if (section) sections.set(section, [...(sections.get(section) ?? []), row]);
   }
 
-  const header = `<header><h1>${editableValue(nameRow, "title", esc(name), editable)}</h1>${role ? `<p>${editableValue(roleRow, "subtitle", esc(role), editable)}</p>` : ""}<p class="ats-contact">${contacts
-    .map(({ value, row, index }) => editableValue(row, "details", esc(value), editable, index))
+  const header = `<header${blockAttributes(withBlocks, "header", "header", "header", 0)}><h1>${editableValue(nameRow, "title", esc(name), withBlocks)}</h1>${role ? `<p>${editableValue(roleRow, "subtitle", esc(role), withBlocks)}</p>` : ""}<p class="ats-contact">${contacts
+    .map(({ value, row, index }) => editableValue(row, "details", esc(value), withBlocks, index))
     .join(" · ")}</p></header>`;
   const body = [...sections]
-    .map(([section, sectionRows]) => atsSection(section, sectionRows, editable))
+    .map(([section, sectionRows], index) =>
+      atsSection(section, sectionRows, withBlocks, `section-${index}`, index),
+    )
     .join("");
   return `<article class="resume resume--ats">${header}<main>${body}</main></article>`;
 }
 
-function emptyResume(layout?: ResumeLayout, editable = false): string {
-  if (layout === "ats") return renderAtsResume([], editable);
+function emptyResume(layout?: ResumeLayout, withBlocks = false): string {
+  if (layout === "ats") return renderAtsResume([], withBlocks);
   const header = render("header", {
+    BLOCK_ATTRS: blockAttributes(withBlocks, "header", "header", "header", 0),
     PHOTO: "",
     IDENTITY: "",
     CONTACTS: "",
@@ -624,7 +1178,7 @@ export function resumeToHtml(
   photoOverride = "",
   layout?: ResumeLayout,
   fallbackPhoto = "",
-  editable = false,
+  withBlocks = false,
 ): string {
   const { rows, missing } = readRows(csv);
   if (missing.length) {
@@ -632,8 +1186,8 @@ export function resumeToHtml(
       MESSAGE: `Resume view needs columns: ${COLS.join(", ")}. Missing: ${missing.join(", ")}. Use the Template button for the right format.`,
     });
   }
-  if (rows.length === 0) return emptyResume(layout, editable);
-  if (layout === "ats") return renderAtsResume(rows, editable);
+  if (rows.length === 0) return emptyResume(layout, withBlocks);
+  if (layout === "ats") return renderAtsResume(rows, withBlocks);
 
   let name = "";
   let nameRow: Row | undefined;
@@ -641,7 +1195,6 @@ export function resumeToHtml(
   let roleRow: Row | undefined;
   let photo = "";
   let contactName = "Contact";
-  let contactRow: Row | undefined;
   const contacts: Array<{
     value: string;
     kind: "phone" | "mail" | "pin" | "web";
@@ -666,7 +1219,6 @@ export function resumeToHtml(
       photo = safePhotoSrc(row.details) || photo;
     } else if (key === "contact" || key === "email") {
       contactName = key === "email" ? "Contact" : row.section;
-      contactRow = row;
       contacts.push(
         ...splitWithIndices(row.details).map(({ value, index }) => ({
           value,
@@ -685,7 +1237,7 @@ export function resumeToHtml(
     .map(({ value, kind, row, index }) =>
       render("contact-item", {
         ICON: icon(kind),
-        VALUE: editableValue(row, "details", esc(value), editable, index),
+        VALUE: editableValue(row, "details", esc(value), withBlocks, index),
       }),
     )
     .join("");
@@ -699,30 +1251,39 @@ export function resumeToHtml(
             : render("name", { VALUE: esc(name) });
         })()
       : render("name", { VALUE: esc(name) });
-  const editableDisplayName = editableValue(nameRow, "title", displayName, editable);
+  const headerBlockAttrs = blockAttributes(withBlocks, "header", "header", "header", 0);
   const head = render("header", {
+    BLOCK_ATTRS: headerBlockAttrs,
     PHOTO: shownPhoto ? render("photo", { SRC: esc(shownPhoto) }) : "",
     IDENTITY: render("identity", {
-      NAME: name ? editableDisplayName : "",
+      NAME: name ? editableValue(nameRow, "title", displayName, withBlocks) : "",
       ROLE: role
-        ? render("role", { VALUE: editableValue(roleRow, "subtitle", esc(role), editable) })
+        ? render("role", {
+            VALUE: editableValue(roleRow, "subtitle", esc(role), withBlocks),
+          })
         : "",
     }),
     CONTACTS:
-      contactItems && !contactsInSection ? render("contact-list", { ITEMS: contactItems }) : "",
+      contactItems && !contactsInSection
+        ? render("contact-list", { BLOCK_ATTRS: "", ITEMS: contactItems })
+        : "",
     DECORATIONS: layout === "uiux" ? render("uiux-stickers") : "",
   });
   const contactSection =
     contactItems && contactsInSection
       ? render("contact-section", {
-          NAME: editableValue(contactRow, "section", esc(contactName), editable),
+          BLOCK_ATTRS: headerBlockAttrs,
+          NAME: editableValue(contacts[0]?.row, "section", esc(contactName), withBlocks),
           ITEMS: contactItems,
         })
       : "";
-  const renderedSections = [...sections].map(([sectionName, sectionRows]) => ({
-    kind: kindOf(sectionName),
-    html: renderSection(sectionName, sectionRows, layout, editable),
-  }));
+  const renderedSections = [...sections].map(([sectionName, sectionRows], index) => {
+    const sectionId = `section-${index}`;
+    return {
+      kind: kindOf(sectionName),
+      html: renderSection(sectionName, sectionRows, layout, withBlocks, sectionId, index),
+    };
+  });
 
   if (layout === "uiux") {
     return render("article-uiux", {

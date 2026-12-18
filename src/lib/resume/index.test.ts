@@ -14,19 +14,32 @@ vi.mock("./templates.html", () => ({
   default: `
     <template data-template="name"><!-- VALUE --></template>
     <template data-template="role"><!-- VALUE --></template>
-    <template data-template="header"><!-- PHOTO --><!-- IDENTITY --><!-- CONTACTS --><!-- DECORATIONS --></template>
+    <template data-template="header"><header<!-- BLOCK_ATTRS -->><!-- PHOTO --><!-- IDENTITY --><!-- CONTACTS --><!-- DECORATIONS --></header></template>
     <template data-template="identity"><!-- NAME --><!-- ROLE --></template>
     <template data-template="article-default"><article class="resume"><!-- HEADER --><div class="r-body"><!-- CONTACT_SECTION --><!-- BODY --></div></article></template>
-    <template data-template="contact-list"><!-- ITEMS --></template>
+    <template data-template="contact-list"><ul class="r-contact"<!-- BLOCK_ATTRS -->><!-- ITEMS --></ul></template>
     <template data-template="contact-item"><!-- ICON --><!-- VALUE --></template>
-    <template data-template="contact-section"><!-- NAME --><!-- ITEMS --></template>
+    <template data-template="contact-section"><section<!-- BLOCK_ATTRS -->><!-- NAME --><!-- ITEMS --></section></template>
+    <template data-template="entry"><div class="r-entry"<!-- BLOCK_ATTRS -->><!-- TITLE --><!-- DATE --><!-- SUBTITLE --><!-- BULLETS --></div></template>
+    <template data-template="title"><strong><!-- VALUE --></strong></template>
+    <template data-template="date"><span><!-- VALUE --></span></template>
+    <template data-template="subtitle"><div><!-- VALUE --></div></template>
+    <template data-template="bullets"><ul class="r-bullets"><!-- ITEMS --></ul></template>
+    <template data-template="bullet"><li><!-- VALUE --></li></template>
+    <template data-template="skills"><ul class="r-skills"<!-- BLOCK_ATTRS -->><!-- ITEMS --></ul></template>
+    <template data-template="skill"><li><!-- VALUE --></li></template>
+    <template data-template="graphic-skill"><li><!-- NAME --><!-- SCORE --></li></template>
+    <template data-template="languages"><ul class="r-langs"<!-- BLOCK_ATTRS -->><!-- ITEMS --></ul></template>
+    <template data-template="language"><li><!-- NAME --><!-- SCORE --><!-- LABEL --></li></template>
+    <template data-template="list"><ul class="r-list"<!-- BLOCK_ATTRS -->><!-- ITEMS --></ul></template>
+    <template data-template="rich"><strong><!-- LABEL --></strong><!-- VALUE --></template>
     <template data-template="icon-mail">mail:</template>
     <template data-template="icon-phone">phone:</template>
     <template data-template="icon-pin">pin:</template>
     <template data-template="icon-web">web:</template>
     <template data-template="document"><!doctype html><html><head><style id="resume-styles"><!-- RESUME_CSS --></style></head><body data-layout="<!-- LAYOUT -->"><div id="resume-content"><!-- RESUME --></div><!-- PREVIEW_SCRIPT --></body></html></template>
-    <template data-template="section"><!-- KIND --><!-- NAME --><!-- BODY --></template>
-    <template data-template="paragraph"><!-- VALUE --></template>
+    <template data-template="section"><section<!-- SECTION_ATTRS -->><h2<!-- HEADING_ATTRS -->><!-- NAME --></h2><!-- BODY --></section></template>
+    <template data-template="paragraph"><p class="r-text"<!-- BLOCK_ATTRS -->><!-- VALUE --></p></template>
   `,
 }));
 
@@ -84,8 +97,32 @@ describe("resume themes", () => {
     expect(document).not.toContain("(settings.pageHeight * 0.985) / contentHeight");
     expect(document).toContain("prefers-reduced-motion: no-preference");
     expect(document).toContain('type: "vizify:resume-preview-height"');
-    expect(document).toContain('event.data.type !== "vizify:resume-inline-edit-result"');
-    expect(document).toContain('type: "vizify:resume-inline-edit"');
+    expect(document).not.toContain("vizify-inline-editor");
+    expect(document).toContain("vizify:resume-inline-edit");
+    expect(document).toContain('content.addEventListener("click"');
+    expect(document).toContain('content.addEventListener("dblclick"');
+    expect(document).toContain("beginInlineEdit(lastClickedField, event)");
+    expect(document).toContain("caretRangeAtPoint");
+    expect(document).toContain("event.shiftKey");
+    expect(document).toContain("data-vizify-selection");
+    expect(document).toContain('editTarget.contentEditable = "true"');
+    expect(document).toContain('editTarget.style.display = "block"');
+    expect(document).toContain("original.target.style.display = original.display");
+    expect(document).toContain("vizify-block-editing");
+    expect(document).toContain(".vizify-block-editing{background:#fff}");
+    expect(document).toContain("replacementValuesForFields");
+    expect(document).not.toContain("without replacing its structure");
+    expect(document).toContain("updates: updates");
+    expect(document).toContain('document.addEventListener("pointerdown"');
+    expect(document).toContain('requestBlockCommand("copy")');
+    expect(document).toContain('requestBlockCommand("paste")');
+    expect(document).toContain('requestBlockCommand("duplicate")');
+    expect(document).toContain('requestBlockCommand("delete")');
+    expect(document).toContain('requestBlockCommand(event.shiftKey ? "redo" : "undo")');
+    expect(document).toContain('type: "vizify:resume-block-command"');
+    expect(document).toContain("selectedBlockIds = allBlockIds()");
+    expect(document).toContain('if (command && key === "l")');
+    expect(document).toContain('lockBadge.textContent = "🔒"');
     expect(document).toContain("ResizeObserver(reportHeight)");
     expect(document).toContain("page ? Math.ceil(page.scrollHeight) : 0");
     expect(document).toContain('content.querySelector(".resume")');
@@ -195,17 +232,45 @@ describe("resume CSV headers", () => {
     expect(html).toContain("Ada Lovelace");
   });
 
-  it("adds inline edit targets only to editable resume previews", () => {
+  it("groups resume content into logical blocks only in editor previews", () => {
     const csv = `section,title,subtitle,date,details
 Name,Ada Lovelace,Engineer,,
-Summary,,,,Builds safe systems`;
+Contact,,,,ada@example.com|London
+Summary,,,,Builds safe systems
+Summary,,,,Solves difficult problems
+Skills,,,,TypeScript|React
+Work Experience,Acme,Engineer,2024-Present,Shipped a feature|Improved reliability`;
 
-    const editable = resumeToHtml(csv, "", undefined, "", true);
+    const preview = resumeToHtml(csv, "", undefined, "", true);
     const staticHtml = resumeToHtml(csv);
 
-    expect(editable).toContain('data-vizify-edit="title" data-vizify-row="1"');
-    expect(editable).toContain('data-vizify-edit="details" data-vizify-row="2"');
+    expect(preview).toContain('data-vizify-block-id="header" data-vizify-block-type="header"');
+    expect(preview).toContain('data-vizify-block-id="section-0-heading"');
+    expect(preview).toContain('data-vizify-block-id="section-0-body"');
+    expect(preview).toContain('data-vizify-block-type="summary-body"');
+    expect(preview).toContain('data-vizify-edit-container="section-0-body"');
+    expect(preview.match(/data-vizify-block-id="section-0-body"/g)).toHaveLength(2);
+    expect(preview).toContain('data-vizify-block-type="skills-body"');
+    expect(preview).toContain('data-vizify-block-id="section-2-entry-6"');
+    expect(preview).toContain('data-vizify-block-type="experience-entry"');
+    expect(preview).toContain(
+      'data-vizify-edit="details" data-vizify-row="6" data-vizify-item="0"',
+    );
     expect(staticHtml).not.toContain("data-vizify-edit");
+    expect(preview).not.toContain("vizify-inline-editor");
+    expect(staticHtml).not.toContain("data-vizify-block-id");
+    const entry = preview.match(
+      /<div class="r-entry" data-vizify-block-id="section-2-entry-6"[^>]*>[\s\S]*?<ul class="r-bullets">[\s\S]*?<\/ul><\/div>/,
+    )?.[0];
+    expect(entry).toContain("Shipped a feature");
+    expect(entry).toContain("Improved reliability");
+
+    const atsPreview = resumeToHtml(csv, "", "ats", "", true);
+    expect(atsPreview).toContain(
+      '<article class="ats-entry" data-vizify-block-id="section-2-entry-6"',
+    );
+    expect(atsPreview).toContain(">Shipped a feature</span></li>");
+    expect(atsPreview).toContain(">Improved reliability</span></li>");
   });
 
   it("renders contact details once in the default layout", () => {

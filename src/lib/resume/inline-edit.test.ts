@@ -1,8 +1,67 @@
 import { describe, expect, it } from "vitest";
 import { parseCsv } from "@/lib/csv-parser";
-import { updateResumeCsvField } from "./inline-edit";
+import {
+  copyResumeCsvRows,
+  deleteResumeCsvRows,
+  insertResumeCsvRows,
+  updateResumeCsvField,
+  updateResumeCsvFields,
+} from "./inline-edit";
+
+describe("resume block row commands", () => {
+  const csv = [
+    "section,title,subtitle,date,details",
+    "Name,Jordan Lee,Software Engineer,,",
+    "Experience,Example Co,Engineer,2022-2024,Improved search",
+    "Experience,Another Co,Designer,2020-2022,Shipped updates",
+  ].join("\n");
+
+  it("copies and duplicates selected rows directly after the selection", () => {
+    const copiedRows = copyResumeCsvRows(csv, [2]);
+    const inserted = insertResumeCsvRows(csv, copiedRows, 2);
+    const rows = parseCsv(inserted.csv);
+
+    expect(inserted.insertedRowIndices).toEqual([3]);
+    expect(rows[2]).toEqual(rows[3]);
+    expect(rows[4]?.[1]).toBe("Another Co");
+  });
+
+  it("deletes selected rows without changing the CSV header", () => {
+    const rows = parseCsv(deleteResumeCsvRows(csv, [2]));
+
+    expect(rows[0]).toEqual(["section", "title", "subtitle", "date", "details"]);
+    expect(rows[1]?.[1]).toBe("Jordan Lee");
+    expect(rows[2]?.[1]).toBe("Another Co");
+  });
+
+  it("rejects stale rows and empty paste data", () => {
+    expect(() => copyResumeCsvRows(csv, [8])).toThrow("no longer exists");
+    expect(() => insertResumeCsvRows(csv, [])).toThrow("empty or invalid");
+  });
+});
 
 describe("updateResumeCsvField", () => {
+  it("commits several fields from one logical block together", () => {
+    const csv = [
+      "section,title,subtitle,date,details",
+      "Experience,Example Co,Engineer,2022-2024,Improved search|Reduced latency",
+    ].join("\n");
+    const rows = parseCsv(
+      updateResumeCsvFields(csv, [
+        { rowIndex: 1, field: "title", value: "Senior Engineer" },
+        { rowIndex: 1, field: "details", itemIndex: 1, value: "Cut response times" },
+      ]),
+    );
+
+    expect(rows[1]).toEqual([
+      "Experience",
+      "Senior Engineer",
+      "Engineer",
+      "2022-2024",
+      "Improved search|Cut response times",
+    ]);
+  });
+
   it("updates the requested resume field without changing other rows", () => {
     const csv = [
       "section,title,subtitle,date,details",

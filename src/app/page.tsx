@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import LaunchPage from "@/components/LaunchPage";
-import { loadGalleryThemes } from "@/lib/resume/gallery-themes";
 
 export default function Home() {
   return (
@@ -13,5 +12,5 @@ export default function Home() {
 
 async function HomeContent() {
   await connection();
-  return <LaunchPage themes={loadGalleryThemes()} />;
+  return <LaunchPage />;
 }
