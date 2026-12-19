@@ -6,7 +6,11 @@ import { DEFAULT_RESUME_THEME_ID, RESUME_THEME_DEFS } from "@/lib/resume/resume"
 import DesignStudioPanel from "./DesignStudioPanel";
 
 describe("Design Studio", () => {
-  const themes = RESUME_THEME_DEFS.map(({ id, name, hint }) => ({ id, name, hint }));
+  const themes = RESUME_THEME_DEFS.filter(({ ats }) => !ats).map(({ id, name, hint }) => ({
+    id,
+    name,
+    hint,
+  }));
 
   it("shows themes and updates font family, body size, weight, and paper stock", () => {
     const onThemeChange = vi.fn();

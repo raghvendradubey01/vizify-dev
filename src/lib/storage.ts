@@ -25,6 +25,16 @@ export type GuestProject = {
   cloudId?: string;
 };
 
+export type CloudSaveFallback = {
+  projectId: string;
+  view: View;
+  csv: string;
+  css: string;
+  themeId: string | null;
+  photo: string;
+  baseUpdatedAt: string | null;
+};
+
 export const GUEST_PROJECT_LIMIT = 3;
 
 const KEYS: Record<View, { csv: string; css: string; themeId: string }> = {
@@ -46,6 +56,7 @@ const PHOTO_KEY = "vizify:resume:photo";
 const GUEST_MODE_SESSION_KEY = "vizify:guest-mode";
 const GUEST_PROJECTS_KEY = "vizify:guest-projects";
 const ACTIVE_GUEST_PROJECT_KEY = "vizify:active-guest-project";
+const CLOUD_SAVE_FALLBACK_PREFIX = "vizify:cloud-save-fallback:";
 const RESUME_MODE_PREFIX = "vizify:resume:mode:";
 const RESUME_STYLE_PREFIX = "vizify:resume:style:";
 const RESUME_STYLE_VERSION = 2;
@@ -237,6 +248,71 @@ export function savePhoto(photo: string): boolean {
   try {
     if (photo) localStorage.setItem(PHOTO_KEY, photo);
     else localStorage.removeItem(PHOTO_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function persistProjectLocally(
+  view: View,
+  csv: string,
+  css: string,
+  themeId = "",
+  photo = "",
+): boolean {
+  return persist(view, csv, css, themeId) && (view !== "resume" || savePhoto(photo));
+}
+
+export function saveCloudSaveFallback(fallback: CloudSaveFallback): boolean {
+  try {
+    localStorage.setItem(
+      `${CLOUD_SAVE_FALLBACK_PREFIX}${encodeURIComponent(fallback.projectId)}`,
+      JSON.stringify(fallback),
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function getCloudSaveFallback(projectId: string): CloudSaveFallback | null {
+  try {
+    const saved = localStorage.getItem(
+      `${CLOUD_SAVE_FALLBACK_PREFIX}${encodeURIComponent(projectId)}`,
+    );
+    if (!saved) return null;
+    const parsed: unknown = JSON.parse(saved);
+    if (
+      typeof parsed !== "object" ||
+      parsed === null ||
+      !("projectId" in parsed) ||
+      parsed.projectId !== projectId ||
+      !("view" in parsed) ||
+      !VIEWS.includes(parsed.view as View) ||
+      !("csv" in parsed) ||
+      typeof parsed.csv !== "string" ||
+      !("css" in parsed) ||
+      typeof parsed.css !== "string" ||
+      !("themeId" in parsed) ||
+      (typeof parsed.themeId !== "string" && parsed.themeId !== null) ||
+      !("photo" in parsed) ||
+      typeof parsed.photo !== "string" ||
+      !("baseUpdatedAt" in parsed) ||
+      (typeof parsed.baseUpdatedAt !== "string" && parsed.baseUpdatedAt !== null)
+    ) {
+      return null;
+    }
+
+    return parsed as CloudSaveFallback;
+  } catch {
+    return null;
+  }
+}
+
+export function clearCloudSaveFallback(projectId: string): boolean {
+  try {
+    localStorage.removeItem(`${CLOUD_SAVE_FALLBACK_PREFIX}${encodeURIComponent(projectId)}`);
     return true;
   } catch {
     return false;

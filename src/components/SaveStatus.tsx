@@ -1,9 +1,10 @@
-export type SaveState = "idle" | "saving" | "saved" | "offline" | "failed" | "conflict";
+export type SaveState = "idle" | "saving" | "saved" | "local" | "offline" | "failed" | "conflict";
 
 const LABEL: Record<SaveState, string> = {
   idle: "",
   saving: "Saving…",
   saved: "✓ Saved",
+  local: "Saved locally · cloud save failed",
   offline: "Offline · saved on this device",
   failed: "Couldn't save",
   conflict: "Changed elsewhere",
@@ -23,7 +24,8 @@ export default function SaveStatus({
   onRetry: () => void;
 }) {
   if (state === "idle") return null;
-  const warn = state === "failed" || state === "offline" || state === "conflict";
+  const warn =
+    state === "local" || state === "failed" || state === "offline" || state === "conflict";
   const color = warn
     ? dark
       ? "text-amber-200"
@@ -39,7 +41,7 @@ export default function SaveStatus({
       className={`whitespace-nowrap font-mono text-[12px] ${color}`}
     >
       {state === "saved" ? savedLabel : LABEL[state]}
-      {state === "failed" && retryable && (
+      {(state === "failed" || state === "local") && retryable && (
         <button type="button" onClick={onRetry} className="ml-2 underline">
           Retry
         </button>

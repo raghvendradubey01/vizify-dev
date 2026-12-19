@@ -1,17 +1,22 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_RESUME_STYLE, type ResumeStyleSettings } from "@/lib/resume/form";
 import {
   clearGuestProjects,
   clearGuestModeSession,
+  clearCloudSaveFallback,
   createGuestProject,
+  getCloudSaveFallback,
   GUEST_PROJECT_LIMIT,
   listGuestProjects,
   persistGuestModeSession,
+  persistProjectLocally,
   persistResumeStyle,
+  restore,
   restoreGuestModeSession,
   restoreResumeStyle,
   saveGuestProject,
+  saveCloudSaveFallback,
 } from "./storage";
 
 const customStyle: ResumeStyleSettings = {
@@ -34,6 +39,49 @@ describe("browser state persistence", () => {
 
     expect(clearGuestModeSession()).toBe(true);
     expect(restoreGuestModeSession()).toBe(false);
+  });
+
+  it("persists a local save fallback with its theme and photo", () => {
+    const photo = "data:image/jpeg;base64,ZmFrZQ==";
+
+    expect(
+      persistProjectLocally("resume", "resume csv", "resume css", "resume-ledger", photo),
+    ).toBe(true);
+    expect(restore()).toMatchObject({
+      work: {
+        resume: { csv: "resume csv", css: "resume css", themeId: "resume-ledger" },
+      },
+      photo,
+    });
+  });
+
+  it("reports when browser storage cannot persist the local fallback", () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("Storage is unavailable");
+    });
+
+    try {
+      expect(persistProjectLocally("resume", "resume csv", "resume css")).toBe(false);
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+
+  it("restores and clears a pending cloud save for its project", () => {
+    const pending = {
+      projectId: "project-1",
+      view: "resume" as const,
+      csv: "resume csv",
+      css: "resume css",
+      themeId: "resume-ledger",
+      photo: "",
+      baseUpdatedAt: "2026-12-17T10:00:00.000Z",
+    };
+
+    expect(saveCloudSaveFallback(pending)).toBe(true);
+    expect(getCloudSaveFallback("project-1")).toEqual(pending);
+    expect(clearCloudSaveFallback("project-1")).toBe(true);
+    expect(getCloudSaveFallback("project-1")).toBeNull();
   });
 
   it("allows three local guest projects and rejects a fourth", () => {

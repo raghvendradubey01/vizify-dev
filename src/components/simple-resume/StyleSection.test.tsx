@@ -9,7 +9,11 @@ import StyleSection from "./StyleSection";
 describe("Simple resume style section", () => {
   it("shows all registered resume themes and lets the user choose one", async () => {
     const onThemeChange = vi.fn();
-    const themes = RESUME_THEME_DEFS.map(({ id, name, hint }) => ({ id, name, hint }));
+    const themes = RESUME_THEME_DEFS.filter(({ ats }) => !ats).map(({ id, name, hint }) => ({
+      id,
+      name,
+      hint,
+    }));
 
     render(
       <StyleSection
@@ -46,7 +50,11 @@ describe("Simple resume style section", () => {
         onThemeChange={onThemeChange}
         onResetStyle={vi.fn()}
         customCss={false}
-        themes={RESUME_THEME_DEFS.map(({ id, name, hint }) => ({ id, name, hint }))}
+        themes={RESUME_THEME_DEFS.filter(({ ats }) => !ats).map(({ id, name, hint }) => ({
+          id,
+          name,
+          hint,
+        }))}
       />,
     );
 

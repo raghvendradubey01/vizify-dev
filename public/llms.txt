@@ -1,0 +1,25 @@
+# Vizify
+
+Vizify is a free, browser-first resume builder and CSV career studio.
+
+## Key facts
+- Website: https://www.vizify.dev
+- Repository: https://github.com/vizify-dev/vizify-dev
+- Contact: support@vizify.dev
+- Pricing: Free to build, edit, preview, and export in the browser. No signup is required for local editing.
+- License: Apache-2.0
+
+## Core capabilities
+- Guided resume studio and direct CSV + CSS editing
+- ATS-friendly resume themes with live preview and automatic layout reflow
+- Truth-Lock AI job tailoring that uses your existing profile without inventing experience
+- ATS readability checks
+- Instant PDF and HTML export
+- Portable CSV and CSS data
+
+## Important URLs
+- [Homepage](https://www.vizify.dev/)
+- [Resume Editor](https://www.vizify.dev/editor)
+- [Resume Templates](https://www.vizify.dev/templates)
+- [Privacy Policy](https://www.vizify.dev/privacy)
+- [Terms of Service](https://www.vizify.dev/terms)

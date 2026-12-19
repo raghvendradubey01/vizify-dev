@@ -8,7 +8,9 @@ describe("Margin and Plain resume themes", () => {
     const plain = themes.find((item) => item.id === "resume-plain");
 
     expect(
-      themes.every(({ css }) => css.includes("@page") && css.includes("html.is-printing .resume")),
+      themes
+        .filter(({ ats }) => !ats)
+        .every(({ css }) => css.includes("@page") && css.includes("html.is-printing .resume")),
     ).toBe(true);
     expect(margin?.name).toBe("Margin");
     expect(margin?.css).toContain(".r-head:has(.r-photo)");
