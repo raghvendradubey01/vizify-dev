@@ -251,10 +251,16 @@
   }
 
   .resume .r-sec {
-    display: block;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .resume .r-sec > :not(h2) {
+    grid-column: 1;
   }
 
   .resume .r-sec h2 {
+    grid-row: auto;
     margin-bottom: 6px;
   }
 }
