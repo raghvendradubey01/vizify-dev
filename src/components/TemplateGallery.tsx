@@ -295,14 +295,6 @@ export default function TemplateGallery({
                 : "Role-based, single-column layouts built around the experience and skills each profession needs. Fill in your details once and switch styles anytime."}
             </p>
           </div>
-          {!fullPage && (
-            <Link
-              href="/templates"
-              className="inline-flex h-[40px] shrink-0 items-center justify-center gap-2 self-start rounded-[9px] border border-zinc-300 px-[14px] text-[11px] font-semibold text-zinc-900 transition-colors hover:border-zinc-500 hover:bg-zinc-50 lg:self-auto"
-            >
-              View all {SHORTLISTED_BLUEPRINTS.length} templates <span aria-hidden="true">↗</span>
-            </Link>
-          )}
         </div>
 
         {fullPage && (
@@ -388,12 +380,6 @@ export default function TemplateGallery({
               <p className="text-[10px] text-zinc-500">
                 Popular role-based formats — click any to preview
               </p>
-              <Link
-                href="/templates"
-                className="text-[10px] font-semibold text-zinc-950 hover:text-blue-700"
-              >
-                Explore all {SHORTLISTED_BLUEPRINTS.length} <span aria-hidden="true">→</span>
-              </Link>
             </div>
             <div
               className="template-marquee mt-[8px]"

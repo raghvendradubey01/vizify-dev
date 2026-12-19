@@ -8,11 +8,11 @@
 
 **Your career deserves more than a resume.**
 
-Turn your resume data into polished, ATS-friendly resumes with live editing, customizable themes, AI-powered tailoring, and more.
+Turn your resume data into polished, ATS-friendly resumes with live editing, customizable themes, and more.
 
 Build your resume your way. Edit through the Guided Studio or take full control with CSV and CSS. Preview every change instantly and export a professional document without being locked into proprietary formats.
 
-[**Live App**](https://www.vizify.dev) · [**Open Editor**](https://www.vizify.dev/editor) · [**Templates**](https://www.vizify.dev/templates) · [**GitHub Repository**](https://github.com/vizify-dev/vizify-dev) · [**Report a Bug**](https://github.com/vizify-dev/vizify-dev/issues/new?template=bug_report.yml) · [**Request a Feature**](https://github.com/vizify-dev/vizify-dev/issues/new?template=feature_request.yml)
+[**Live App**](https://www.vizify.dev) · [**Open Editor**](https://www.vizify.dev/editor) · [**GitHub Repository**](https://github.com/vizify-dev/vizify-dev) · [**Report a Bug**](https://github.com/vizify-dev/vizify-dev/issues/new?template=bug_report.yml) · [**Request a Feature**](https://github.com/vizify-dev/vizify-dev/issues/new?template=feature_request.yml)
 
 <br />
 
