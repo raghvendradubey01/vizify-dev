@@ -11,12 +11,18 @@ test.describe("guest Resume Studio", () => {
 
     await page.goto("/editor?guest=1");
 
-    await expect(page.getByRole("heading", { name: "Your story, beautifully told." })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Edit" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
 
+    await page.getByRole("button", { name: "Quick Form" }).click();
     const fullName = page.getByLabel("Full name");
-    await fullName.fill("Playwright Smoke Test");
 
     const preview = page.frameLocator('iframe[title="Preview"]');
+    await expect(preview.locator(".r-head h1")).toHaveText("Alex Morgan");
+    await fullName.fill("Playwright Smoke Test");
     await expect(preview.locator(".r-head h1")).toHaveText("Playwright Smoke Test");
 
     await expect.poll(() => browserErrors).toEqual([]);
@@ -29,9 +35,12 @@ test.describe("guest Resume Studio", () => {
     const aboutSection = preview.locator('.r-sec[data-s="about"]');
     await expect(aboutSection).toBeVisible();
 
-    const initialDisplay = await aboutSection.evaluate((element) => getComputedStyle(element).display);
+    const initialDisplay = await aboutSection.evaluate(
+      (element) => getComputedStyle(element).display,
+    );
 
-    await page.getByRole("tab", { name: "Design Studio" }).click();
+    await page.getByRole("button", { name: "Quick Form" }).click();
+    await page.getByRole("button", { name: "Design" }).click();
     const ledgerTheme = page.getByRole("button", { name: "Select Ledger resume theme" });
     await ledgerTheme.click();
 
